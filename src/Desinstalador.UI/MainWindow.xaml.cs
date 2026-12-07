@@ -33,6 +33,7 @@ public sealed partial class MainWindow : Window
                 "desfazer" => typeof(RestauracaoPage),
                 "monitor" => typeof(MonitorPage),
                 "triturar" => typeof(ExclusaoSeguraPage),
+                "extensoes" => typeof(ExtensoesPage),
                 "inicializacao" => typeof(InicializacaoPage),
                 _ => typeof(ProgramasPage),
             };

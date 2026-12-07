@@ -55,6 +55,7 @@ public partial class App : Application
         servicos.AddSingleton<MonitorInstalacaoViewModel>();
         servicos.AddTransient<InicializacaoViewModel>();
         servicos.AddTransient<ExclusaoSeguraViewModel>();
+        servicos.AddTransient<ExtensoesViewModel>();
 
         return servicos.BuildServiceProvider();
     }
