@@ -47,6 +47,7 @@ public partial class App : Application
         servicos.AddTransient<RestauracaoViewModel>();
         // Singleton: guarda a foto "antes" enquanto o usuário instala o programa e navega por outras telas.
         servicos.AddSingleton<MonitorInstalacaoViewModel>();
+        servicos.AddTransient<InicializacaoViewModel>();
 
         return servicos.BuildServiceProvider();
     }

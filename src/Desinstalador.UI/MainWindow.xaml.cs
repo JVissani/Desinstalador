@@ -32,6 +32,7 @@ public sealed partial class MainWindow : Window
             {
                 "desfazer" => typeof(RestauracaoPage),
                 "monitor" => typeof(MonitorPage),
+                "inicializacao" => typeof(InicializacaoPage),
                 _ => typeof(ProgramasPage),
             };
             Conteudo.Navigate(pagina);

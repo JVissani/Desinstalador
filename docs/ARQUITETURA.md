@@ -166,6 +166,21 @@ Passo a passo:
 
 Limitações: não ajuda em programas já instalados; a foto "antes" fica só em memória (fechar o app durante a instalação reinicia o monitor); mudanças feitas por outros programas no intervalo podem entrar na lista, por isso a revisão manual; áreas fora das monitoradas não são vistas. O código do capturador nunca rodou num Windows real.
 
+### 3.7 Programas da inicialização
+
+**O que lista:** valores das chaves `Run` (usuário atual, todos os usuários e 32 bits) e os arquivos das pastas *Inicializar* (usuário e comum). Cada entrada traz a origem, o comando e se está ativada.
+
+**Ativar/desativar (reversível, não apaga nada):** usa o mesmo mecanismo do Gerenciador de Tarefas, a chave `...\Explorer\StartupApproved\{Run | Run32 | StartupFolder}`. O valor tem 12 bytes: o primeiro é `02` (ativado) ou `03` (desativado) e o restante é a data (FILETIME) de quando foi desativado. Valor ausente = ativado; `06` também conta como ativado. Como nada é apagado, esta ação não precisa de backup.
+
+**Remover (definitivo):** a entrada vira um `ItemResidual` e passa pelo `ServicoLimpezaResiduos`, ou seja: **backup antes**, proteção dupla, falha isolada e *Desfazer* na tela de restauração (o valor de registro volta com o mesmo tipo e dado; o atalho volta com verificação SHA-256).
+
+**Segurança:**
+- Entradas cujo executável fica numa área protegida do Windows (ex.: `C:\Windows\System32\SecurityHealthSystray.exe`) ficam **travadas**: não podem ser desativadas nem removidas.
+- O gerenciador **nunca confia na entrada recebida**: reencontra-a na lista atual pelo `Id` e recalcula a proteção. Uma entrada "forjada" com `Protegida = false` continua recusada, e uma que já não existe também.
+- Entradas de todos os usuários (HKLM e pasta comum) exigem administrador para ser alteradas; sem ele a tela mostra o motivo e recarrega o estado real. A *remoção* delas usa o serviço elevado quando disponível.
+
+Limitações: não cobre `RunOnce`, tarefas agendadas de logon, serviços de início automático (esses seguem nas seções 3.4/3.1), nem a pasta de inicialização de outros usuários. A leitura do estado depende do formato de `StartupApproved` observado no Windows 10/11; o código nunca rodou num Windows real.
+
 ## 4. Como o programa funciona depois de pronto
 
 - **Instalação:** um `Setup.exe` (Inno Setup ou WiX) copia os arquivos, cria atalhos (Menu Iniciar/Área de Trabalho) e registra o programa em `Uninstall` — ele aparece na própria lista.
@@ -183,7 +198,7 @@ Limitações: não ajuda em programas já instalados; a foto "antes" fica só em
 6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ✅ Progresso item a item na limpeza (seção 3.3). ✅ Tela de detalhes do programa (todos os dados registrados, avisos de componente do sistema/sem desinstalador/Store, abrir pasta). ⬜ Falta: ordenação/colunas na lista.
 7. ✅ Serviço elevado por named pipe (seção 3.5).
 8. ✅ Monitor de instalações por foto antes/depois (seção 3.6). ⬜ Rastreio em tempo real (ETW) como evolução.
-9. ⬜ Gerenciador de inicialização, extensões de navegador, exclusão segura, instalador `Setup.exe`.
+9. ✅ Gerenciador de programas da inicialização (seção 3.7). ⬜ Extensões de navegador, exclusão segura, instalador `Setup.exe`.
 
 ## 6. Política de sala limpa
 

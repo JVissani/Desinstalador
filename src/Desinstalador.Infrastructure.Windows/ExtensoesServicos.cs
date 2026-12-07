@@ -4,6 +4,7 @@ using Desinstalador.Core.Desinstalacao;
 using Desinstalador.Core.Limpeza;
 using Desinstalador.Infrastructure.Windows.Desinstalacao;
 using Desinstalador.Infrastructure.Windows.Elevado;
+using Desinstalador.Infrastructure.Windows.Inicializacao;
 using Desinstalador.Infrastructure.Windows.Limpeza;
 using Desinstalador.Infrastructure.Windows.Programas;
 using Desinstalador.Infrastructure.Windows.Monitor;
@@ -54,6 +55,8 @@ public static class ExtensoesServicos
         servicos.TryAddSingleton(new OpcoesSistema());
         servicos.AddSingleton<IGerenciadorSistema, GerenciadorSistemaWindows>();
         servicos.AddSingleton<IAgendadorRemocaoNoReinicio, AgendadorRemocaoWindows>();
+        servicos.TryAddSingleton(new OpcoesInicializacao());
+        servicos.AddSingleton<IGerenciadorInicializacao, GerenciadorInicializacaoWindows>();
         servicos.AddSingleton<IServicoBackup, ServicoBackup>();
         servicos.AddSingleton<IRemovedorResiduos, RemovedorResiduos>();
         servicos.AddSingleton<ServicoLimpezaResiduos>();
