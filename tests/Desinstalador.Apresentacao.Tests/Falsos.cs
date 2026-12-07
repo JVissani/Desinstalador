@@ -106,6 +106,15 @@ internal sealed class BackupFalso : IServicoBackup
 
     public Task<IReadOnlyList<PontoRestauracao>> ListarAsync(CancellationToken cancelamento = default)
         => Task.FromResult<IReadOnlyList<PontoRestauracao>>(Pontos);
+
+    public List<Guid> Excluidos { get; } = new();
+
+    public Task ExcluirAsync(PontoRestauracao ponto, CancellationToken cancelamento = default)
+    {
+        Excluidos.Add(ponto.Id);
+        Pontos.RemoveAll(p => p.Id == ponto.Id);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class RemovedorFalso : IRemovedorResiduos

@@ -7,7 +7,11 @@
 
     <Grid RowDefinitions="Auto,Auto,*" Padding="24,8,24,24" RowSpacing="12">
 
-        <TextBlock Grid.Row="0" Text="Desfazer limpezas" Style="{StaticResource TitleTextBlockStyle}" />
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <TextBlock Text="Desfazer limpezas" Style="{StaticResource TitleTextBlockStyle}" />
+            <!-- Mantém sempre os 3 pontos mais recentes; só apaga o que passou de 90 dias. -->
+            <Button Grid.Column="1" Content="Limpar backups antigos" Click="LimparAntigos_Click" />
+        </Grid>
 
         <StackPanel Grid.Row="1" Spacing="4">
             <TextBlock Text="{x:Bind ViewModel.Mensagem, Mode=OneWay}" TextWrapping="Wrap" />
@@ -24,12 +28,13 @@
             <ListView ItemsSource="{x:Bind ViewModel.Pontos}" SelectionMode="None">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="modelos:PontoRestauracao">
-                        <Grid ColumnDefinitions="*,Auto" Padding="0,8">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="0,8">
                             <StackPanel>
                                 <TextBlock Text="{x:Bind Descricao}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                                 <TextBlock Text="{x:Bind CriadoEm}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" />
                             </StackPanel>
                             <Button Grid.Column="1" Content="Restaurar" Click="Restaurar_Click" />
+                            <Button Grid.Column="2" Content="Excluir" Click="Excluir_Click" />
                         </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>

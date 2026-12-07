@@ -51,6 +51,7 @@ public sealed class ProcessadorElevado
                 OperacaoElevada.Restaurar => await RestaurarAsync(pedido, cancelamento),
                 OperacaoElevada.Listar => new RespostaElevada { Sucesso = true, Pontos = (await _backup.ListarAsync(cancelamento)).ToList() },
                 OperacaoElevada.Remover => await RemoverAsync(pedido, cancelamento, progresso),
+                OperacaoElevada.ExcluirBackup => await ExcluirBackupAsync(pedido, cancelamento),
                 _ => RespostaElevada.Falha("Operação desconhecida."),
             };
         }
@@ -110,6 +111,24 @@ public sealed class ProcessadorElevado
         }
 
         return new RespostaElevada { Sucesso = true, Restauracao = await _backup.RestaurarAsync(ponto, cancelamento) };
+    }
+
+    private async Task<RespostaElevada> ExcluirBackupAsync(RequisicaoElevada pedido, CancellationToken cancelamento)
+    {
+        if (pedido.PontoId is null)
+        {
+            return RespostaElevada.Falha("Informe o Id do ponto de restauração.");
+        }
+
+        // Mesma regra da restauração: o ponto vem do NOSSO cadastro; um Id que não existe é recusado.
+        var ponto = (await _backup.ListarAsync(cancelamento)).FirstOrDefault(p => p.Id == pedido.PontoId);
+        if (ponto is null)
+        {
+            return RespostaElevada.Falha("Ponto de restauração não encontrado.");
+        }
+
+        await _backup.ExcluirAsync(ponto, cancelamento);
+        return new RespostaElevada { Sucesso = true };
     }
 
     private async Task<RespostaElevada> RemoverAsync(RequisicaoElevada pedido, CancellationToken cancelamento, IProgress<ProgressoItem>? progresso)

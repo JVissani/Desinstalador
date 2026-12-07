@@ -1,3 +1,4 @@
+using Desinstalador.Core.Abstracoes;
 using Desinstalador.Infrastructure.Windows;
 using Desinstalador.Apresentacao.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,6 +45,7 @@ public partial class App : Application
         // Transient: cada desinstalação começa com um assistente limpo.
         servicos.AddTransient<DetalhesProgramaViewModel>();
         servicos.AddTransient<FluxoDesinstalacaoViewModel>();
+        servicos.AddSingleton(p => new Desinstalador.Core.Limpeza.ExpiracaoBackups(p.GetRequiredService<IServicoBackup>()));
         servicos.AddTransient<RestauracaoViewModel>();
         // Singleton: guarda a foto "antes" enquanto o usuário instala o programa e navega por outras telas.
         servicos.AddSingleton<MonitorInstalacaoViewModel>();

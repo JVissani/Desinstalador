@@ -73,6 +73,47 @@ public sealed class ServicoBackup : IServicoBackup
     public Task<IReadOnlyList<PontoRestauracao>> ListarAsync(CancellationToken cancelamento = default)
         => Task.Run(() => Listar(cancelamento), cancelamento);
 
+    public Task ExcluirAsync(PontoRestauracao ponto, CancellationToken cancelamento = default)
+    {
+        ArgumentNullException.ThrowIfNull(ponto);
+        return Task.Run(() => Excluir(ponto), cancelamento);
+    }
+
+    /// <summary>
+    /// Só apaga o que este serviço criou: a pasta é RECALCULADA a partir do Id (nunca usamos o caminho do objeto recebido,
+    /// que poderia apontar para qualquer lugar) e precisa ser uma subpasta direta da raiz de backups.
+    /// </summary>
+    private void Excluir(PontoRestauracao ponto)
+    {
+        var pasta = Path.Combine(_opcoes.PastaRaiz, ponto.Id.ToString("N"));
+        if (!Directory.Exists(pasta))
+        {
+            return; // já não existe: idempotente
+        }
+
+        // Se a pasta do backup for um link, removemos só o link: nunca o conteúdo para onde ele aponta.
+        var info = new DirectoryInfo(pasta);
+        if (info.Attributes.HasFlag(FileAttributes.ReparsePoint))
+        {
+            info.Delete(recursive: false);
+        }
+        else
+        {
+            // Atributo somente leitura impediria a exclusão de cópias de arquivos que eram somente leitura.
+            foreach (var arquivo in info.EnumerateFiles("*", SearchOption.AllDirectories))
+            {
+                if (arquivo.Attributes.HasFlag(FileAttributes.ReadOnly))
+                {
+                    arquivo.Attributes = FileAttributes.Normal;
+                }
+            }
+
+            info.Delete(recursive: true);
+        }
+
+        _log.LogInformation("Ponto de restauração {Id} excluído.", ponto.Id);
+    }
+
     private IReadOnlyList<PontoRestauracao> Listar(CancellationToken cancelamento)
     {
         var pontos = new List<PontoRestauracao>();

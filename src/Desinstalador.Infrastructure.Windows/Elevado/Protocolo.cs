@@ -17,6 +17,9 @@ public enum OperacaoElevada
     Restaurar = 2,
     Listar = 3,
     Remover = 4,
+
+    /// <summary>Exclui um ponto de restauração (só pelo Id). Só mexe na pasta de backups.</summary>
+    ExcluirBackup = 5,
 }
 
 public sealed record RequisicaoElevada

@@ -35,6 +35,15 @@ public sealed class ServicoBackupRemoto : IServicoBackup
             : new ResultadoRestauracao(0, new[] { r.Erro ?? "Resposta inválida do serviço." });
     }
 
+    public async Task ExcluirAsync(PontoRestauracao ponto, CancellationToken cancelamento = default)
+    {
+        var r = await _cliente.EnviarAsync(new RequisicaoElevada { Operacao = OperacaoElevada.ExcluirBackup, PontoId = ponto.Id }, cancelamento);
+        if (!r.Sucesso)
+        {
+            throw new IOException(r.Erro ?? "O serviço não conseguiu excluir o ponto de restauração.");
+        }
+    }
+
     public async Task<IReadOnlyList<PontoRestauracao>> ListarAsync(CancellationToken cancelamento = default)
     {
         var r = await _cliente.EnviarAsync(new RequisicaoElevada { Operacao = OperacaoElevada.Listar }, cancelamento);

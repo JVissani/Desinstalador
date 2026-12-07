@@ -24,4 +24,36 @@ public sealed partial class RestauracaoPage : Page
             await ViewModel.RestaurarCommand.ExecuteAsync(ponto);
         }
     }
+
+    private async void Excluir_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: PontoRestauracao ponto }
+            && await Confirmar("Excluir este ponto?", "Depois disso não será mais possível desfazer essa limpeza."))
+        {
+            await ViewModel.ExcluirCommand.ExecuteAsync(ponto);
+        }
+    }
+
+    private async void LimparAntigos_Click(object sender, RoutedEventArgs e)
+    {
+        if (await Confirmar("Limpar backups antigos?", "Serão apagados os pontos com mais de 90 dias. Os 3 mais recentes sempre ficam."))
+        {
+            await ViewModel.LimparAntigosCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async Task<bool> Confirmar(string titulo, string texto)
+    {
+        var dialogo = new ContentDialog
+        {
+            Title = titulo,
+            Content = texto,
+            PrimaryButtonText = "Excluir",
+            CloseButtonText = "Cancelar",
+            DefaultButton = ContentDialogButton.Close,
+            XamlRoot = XamlRoot,
+        };
+
+        return await dialogo.ShowAsync() == ContentDialogResult.Primary;
+    }
 }

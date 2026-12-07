@@ -20,4 +20,10 @@ public interface IServicoBackup
 
     /// <summary>Lista os pontos de restauração existentes, do mais recente ao mais antigo (alimenta a tela "Desfazer").</summary>
     Task<IReadOnlyList<PontoRestauracao>> ListarAsync(CancellationToken cancelamento = default);
+
+    /// <summary>
+    /// Apaga DEFINITIVAMENTE um ponto de restauração (a pasta do backup). Depois disso o "Desfazer" daquele ponto não existe mais.
+    /// Não altera nada do sistema, só o backup.
+    /// </summary>
+    Task ExcluirAsync(PontoRestauracao ponto, CancellationToken cancelamento = default);
 }

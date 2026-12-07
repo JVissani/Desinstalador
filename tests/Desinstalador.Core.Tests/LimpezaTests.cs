@@ -85,6 +85,8 @@ public class ServicoLimpezaResiduosTests
 
         public Task<ResultadoRestauracao> RestaurarAsync(PontoRestauracao ponto, CancellationToken cancelamento = default)
             => Task.FromResult(new ResultadoRestauracao(0, Array.Empty<string>()));
+
+        public Task ExcluirAsync(PontoRestauracao ponto, CancellationToken cancelamento = default) => Task.CompletedTask;
     }
 
     private sealed class RemovedorFalso : IRemovedorResiduos

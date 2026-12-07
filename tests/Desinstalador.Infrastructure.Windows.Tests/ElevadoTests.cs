@@ -18,6 +18,15 @@ internal sealed class BackupLocalFalso : IServicoBackup
 
     public Exception? Falhar { get; set; }
 
+    public List<Guid> Excluidos { get; } = new();
+
+    public Task ExcluirAsync(PontoRestauracao ponto, CancellationToken cancelamento = default)
+    {
+        Excluidos.Add(ponto.Id);
+        Pontos.RemoveAll(p => p.Id == ponto.Id);
+        return Task.CompletedTask;
+    }
+
     public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
         if (Falhar is not null)
@@ -158,6 +167,22 @@ public class ProcessadorElevadoTests
         Assert.True(r.Sucesso);
         Assert.Contains(TipoResiduo.Pasta, r.TiposSuportados!);
         Assert.DoesNotContain(TipoResiduo.Servico, r.TiposSuportados!);
+    }
+
+    [Fact]
+    public async Task Excluir_backup_so_aceita_Id_conhecido()
+    {
+        var ponto = new PontoRestauracao(Guid.NewGuid(), DateTimeOffset.UtcNow, "x", "/b");
+        _backup.Pontos.Add(ponto);
+
+        var ok = await Criar().ProcessarAsync(new RequisicaoElevada { Operacao = OperacaoElevada.ExcluirBackup, PontoId = ponto.Id }, default);
+        var desconhecido = await Criar().ProcessarAsync(new RequisicaoElevada { Operacao = OperacaoElevada.ExcluirBackup, PontoId = Guid.NewGuid() }, default);
+        var semId = await Criar().ProcessarAsync(new RequisicaoElevada { Operacao = OperacaoElevada.ExcluirBackup }, default);
+
+        Assert.True(ok.Sucesso);
+        Assert.Equal(new[] { ponto.Id }, _backup.Excluidos);
+        Assert.False(desconhecido.Sucesso);
+        Assert.False(semId.Sucesso);
     }
 
     [Fact]
