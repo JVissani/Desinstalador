@@ -48,6 +48,14 @@ public sealed class ClassificadorResiduos : IClassificadorResiduos
                 new[] { "Área protegida do sistema: nunca será removida." });
         }
 
+        // 1b) Observado pelo monitor: o instalador do programa criou este item. Não precisamos somar pistas por nome;
+        // a pontuação fica abaixo de 100 só para ordenar depois dos itens que o próprio programa declarou.
+        if (candidato.ConfirmadoPeloMonitor)
+        {
+            return Montar(candidato, NivelSeguranca.Seguro, 95,
+                new[] { "Foi criado pela instalação deste programa (observado pelo monitor de instalações)." });
+        }
+
         var alvo = contexto.Alvo;
         var motivos = new List<string>();
         var pontos = 0;

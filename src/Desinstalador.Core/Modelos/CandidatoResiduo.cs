@@ -17,4 +17,8 @@ namespace Desinstalador.Core.Modelos;
 /// Informação extra que ajuda a decidir: o comando de um serviço (ImagePath) ou o dado de uma entrada de inicialização.
 /// Permite saber se o executável aponta para a pasta de instalação do programa.
 /// </param>
-public sealed record CandidatoResiduo(TipoResiduo Tipo, string Caminho, string? Detalhe = null);
+/// <param name="ConfirmadoPeloMonitor">
+/// true quando o item vem de um perfil do monitor de instalações: foi OBSERVADO sendo criado pelo instalador do programa.
+/// É a evidência mais forte que existe (não depende de adivinhar pelo nome), mas não libera área protegida.
+/// </param>
+public sealed record CandidatoResiduo(TipoResiduo Tipo, string Caminho, string? Detalhe = null, bool ConfirmadoPeloMonitor = false);

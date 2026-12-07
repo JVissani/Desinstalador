@@ -183,3 +183,38 @@ public class ConstrutorPerfilTests
         Assert.True(ConstrutorPerfil.Construir("Acme", dif).Incompleto);
     }
 }
+
+public class ClassificadorComMonitorTests
+{
+    private static readonly ProgramaInstalado Alvo = new() { Id = "x", Nome = "Zeta Editor", Editora = "Zeta" };
+
+    private static ItemResidual? Classificar(string caminho, bool confirmado, TipoResiduo tipo = TipoResiduo.Pasta)
+        => new Desinstalador.Core.Classificacao.ClassificadorResiduos().Classificar(
+            new Desinstalador.Core.Classificacao.ContextoClassificacao(Alvo),
+            new CandidatoResiduo(tipo, caminho, ConfirmadoPeloMonitor: confirmado));
+
+    [Fact]
+    public void Item_confirmado_pelo_monitor_e_seguro_mesmo_sem_nome_parecido()
+    {
+        var item = Classificar(@"C:\Dados\Misterio123", confirmado: true);
+
+        Assert.NotNull(item);
+        Assert.Equal(NivelSeguranca.Seguro, item.Nivel);
+        Assert.True(item.SelecionadoPorPadrao);
+        Assert.Contains("monitor", item.Motivos[0]);
+    }
+
+    [Fact]
+    public void Sem_confirmacao_do_monitor_o_mesmo_item_e_descartado()
+        => Assert.Null(Classificar(@"C:\Dados\Misterio123", confirmado: false));
+
+    [Fact]
+    public void Monitor_nao_libera_area_protegida()
+    {
+        var item = Classificar(@"C:\Windows\System32\drivers", confirmado: true);
+
+        Assert.NotNull(item);
+        Assert.Equal(NivelSeguranca.Protegido, item.Nivel);
+        Assert.False(item.SelecionadoPorPadrao);
+    }
+}

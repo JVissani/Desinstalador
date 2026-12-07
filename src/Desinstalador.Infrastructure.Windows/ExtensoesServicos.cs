@@ -6,10 +6,12 @@ using Desinstalador.Infrastructure.Windows.Desinstalacao;
 using Desinstalador.Infrastructure.Windows.Elevado;
 using Desinstalador.Infrastructure.Windows.Limpeza;
 using Desinstalador.Infrastructure.Windows.Programas;
+using Desinstalador.Infrastructure.Windows.Monitor;
 using Desinstalador.Infrastructure.Windows.Registro;
 using Desinstalador.Infrastructure.Windows.Varredura;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
 
 namespace Desinstalador.Infrastructure.Windows;
 
@@ -34,6 +36,11 @@ public static class ExtensoesServicos
         servicos.AddSingleton<IFonteResiduos, VarredorRegistro>();
         servicos.AddSingleton<IFonteResiduos, VarredorServicos>();
         servicos.AddSingleton<IFonteResiduos, VarredorTarefas>();
+        servicos.AddSingleton<IFonteResiduos, VarredorPerfilMonitor>();
+        servicos.AddSingleton<IRepositorioPerfis>(p => new RepositorioPerfisJson(
+            RepositorioPerfisJson.PastaPadrao(), p.GetRequiredService<ILogger<RepositorioPerfisJson>>()));
+        servicos.TryAddSingleton(new OpcoesMonitor());
+        servicos.AddSingleton<CapturadorInstantaneo>();
         servicos.AddSingleton<IVarredorResiduos, VarredorResiduosComposto>();
 
         servicos.TryAddSingleton(new OpcoesDesinstalacao());
