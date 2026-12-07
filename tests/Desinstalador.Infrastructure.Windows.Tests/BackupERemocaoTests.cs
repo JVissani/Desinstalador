@@ -28,6 +28,31 @@ public class ServicoBackupTests : IDisposable
     private static string Ler(string caminho) => File.ReadAllText(caminho);
 
     [Fact]
+    public async Task Listar_devolve_pontos_completos_do_mais_novo_ao_mais_antigo_e_ignora_incompletos()
+    {
+        var arquivo = Path.Combine(_area.Criar("Foo"), "a.txt");
+        File.WriteAllText(arquivo, "x");
+        var servico = Criar();
+
+        var primeiro = await servico.CriarAsync("primeiro", new[] { Item(TipoResiduo.Arquivo, arquivo) });
+        await Task.Delay(20);
+        var segundo = await servico.CriarAsync("segundo", new[] { Item(TipoResiduo.Arquivo, arquivo) });
+        Directory.CreateDirectory(Path.Combine(_backups.Caminho, "interrompido"));   // sem manifesto
+
+        var pontos = await servico.ListarAsync();
+
+        Assert.Equal(new[] { segundo.Id, primeiro.Id }, pontos.Select(p => p.Id));
+        Assert.Equal("segundo", pontos[0].Descricao);
+    }
+
+    [Fact]
+    public async Task Listar_sem_pasta_de_backups_devolve_lista_vazia()
+    {
+        var servico = new ServicoBackup(new OpcoesBackup { PastaRaiz = Path.Combine(_backups.Caminho, "nao-existe") }, _registro, NullLogger<ServicoBackup>.Instance);
+        Assert.Empty(await servico.ListarAsync());
+    }
+
+    [Fact]
     public async Task Pasta_e_salva_e_restaurada_inclusive_subpastas_vazias()
     {
         var pasta = _area.Criar("Foo");

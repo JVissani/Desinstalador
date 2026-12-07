@@ -1,18 +1,14 @@
-using Desinstalador.UI.ViewModels;
-using Microsoft.Extensions.DependencyInjection;
+using Desinstalador.UI.Views;
 using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Media;
 
 namespace Desinstalador.UI;
 
 public sealed partial class MainWindow : Window
 {
-    public ProgramasViewModel ViewModel { get; }
-
     public MainWindow()
     {
-        ViewModel = App.Servicos.GetRequiredService<ProgramasViewModel>();
-
         InitializeComponent();
 
         // Mica: fundo translúcido do Windows 11, que acompanha o papel de parede.
@@ -20,11 +16,19 @@ public sealed partial class MainWindow : Window
 
         ExtendsContentIntoTitleBar = true;
         SetTitleBar(BarraTitulo);
+
+        // Seleciona "Programas" ao abrir (dispara SelectionChanged e navega).
+        Menu.SelectedItem = Menu.MenuItems[0];
     }
 
-    private async void Raiz_Loaded(object sender, RoutedEventArgs e)
+    /// <summary>Navegação para a tela do assistente, chamada pela lista de programas.</summary>
+    public void Navegar(Type pagina, object? parametro = null) => Conteudo.Navigate(pagina, parametro);
+
+    private void Menu_SelectionChanged(NavigationView sender, NavigationViewSelectionChangedEventArgs args)
     {
-        // Carrega a lista assim que a janela aparece. O comando já trata erros e não lança exceção.
-        await ViewModel.CarregarCommand.ExecuteAsync(null);
+        if (args.SelectedItem is NavigationViewItem { Tag: string tag })
+        {
+            Conteudo.Navigate(tag == "desfazer" ? typeof(RestauracaoPage) : typeof(ProgramasPage));
+        }
     }
 }

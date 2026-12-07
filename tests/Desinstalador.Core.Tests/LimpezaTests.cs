@@ -68,6 +68,9 @@ public class ServicoLimpezaResiduosTests
 
         public IReadOnlyCollection<ItemResidual>? Recebidos { get; private set; }
 
+        public Task<IReadOnlyList<PontoRestauracao>> ListarAsync(CancellationToken cancelamento = default)
+            => Task.FromResult<IReadOnlyList<PontoRestauracao>>(Array.Empty<PontoRestauracao>());
+
         public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
         {
             Eventos.Add("backup");

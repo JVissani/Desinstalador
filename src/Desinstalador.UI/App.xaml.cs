@@ -1,5 +1,5 @@
 using Desinstalador.Infrastructure.Windows;
-using Desinstalador.UI.ViewModels;
+using Desinstalador.Apresentacao.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
 
@@ -32,7 +32,11 @@ public partial class App : Application
 
         servicos.AddLogging();
         servicos.AddInfraestruturaWindows();
-        servicos.AddTransient<ProgramasViewModel>();
+        // Singleton: a lista de programas fica em cache ao navegar entre telas (não relê o registro toda vez).
+        servicos.AddSingleton<ProgramasViewModel>();
+        // Transient: cada desinstalação começa com um assistente limpo.
+        servicos.AddTransient<FluxoDesinstalacaoViewModel>();
+        servicos.AddTransient<RestauracaoViewModel>();
 
         return servicos.BuildServiceProvider();
     }

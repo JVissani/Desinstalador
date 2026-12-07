@@ -19,6 +19,10 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{A5069343
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Desinstalador.Infrastructure.Windows.Tests", "tests\Desinstalador.Infrastructure.Windows.Tests\Desinstalador.Infrastructure.Windows.Tests.csproj", "{19B4F805-BA94-4C55-889D-202CE7CAD020}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Desinstalador.Apresentacao", "src\Desinstalador.Apresentacao\Desinstalador.Apresentacao.csproj", "{D8B8BBE7-B852-4CFA-B7A8-6AD072BC6F1D}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Desinstalador.Apresentacao.Tests", "tests\Desinstalador.Apresentacao.Tests\Desinstalador.Apresentacao.Tests.csproj", "{25D10291-D57B-436F-ABF4-59D2F1ACC37C}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -52,6 +56,14 @@ Global
 		{19B4F805-BA94-4C55-889D-202CE7CAD020}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{19B4F805-BA94-4C55-889D-202CE7CAD020}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{19B4F805-BA94-4C55-889D-202CE7CAD020}.Release|Any CPU.Build.0 = Release|Any CPU
+		{D8B8BBE7-B852-4CFA-B7A8-6AD072BC6F1D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D8B8BBE7-B852-4CFA-B7A8-6AD072BC6F1D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D8B8BBE7-B852-4CFA-B7A8-6AD072BC6F1D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D8B8BBE7-B852-4CFA-B7A8-6AD072BC6F1D}.Release|Any CPU.Build.0 = Release|Any CPU
+		{25D10291-D57B-436F-ABF4-59D2F1ACC37C}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{25D10291-D57B-436F-ABF4-59D2F1ACC37C}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{25D10291-D57B-436F-ABF4-59D2F1ACC37C}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{25D10291-D57B-436F-ABF4-59D2F1ACC37C}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(NestedProjects) = preSolution
 		{D91B1C5B-EC48-47CA-B791-A935CA826402} = {0843FB4D-8547-4427-A5E1-ACBFF38523E8}
@@ -60,5 +72,7 @@ Global
 		{87DC4124-8E45-4317-A8B0-C2351C7DF502} = {0843FB4D-8547-4427-A5E1-ACBFF38523E8}
 		{1D84C564-B25C-40A2-9D56-B253A88D299B} = {0843FB4D-8547-4427-A5E1-ACBFF38523E8}
 		{19B4F805-BA94-4C55-889D-202CE7CAD020} = {A5069343-B576-4CD1-8418-B8AFCCDD571B}
+		{D8B8BBE7-B852-4CFA-B7A8-6AD072BC6F1D} = {0843FB4D-8547-4427-A5E1-ACBFF38523E8}
+		{25D10291-D57B-436F-ABF4-59D2F1ACC37C} = {A5069343-B576-4CD1-8418-B8AFCCDD571B}
 	EndGlobalSection
 EndGlobal

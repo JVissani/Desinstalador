@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Desinstalador.UI.Views.FluxoPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:Desinstalador.Apresentacao.ViewModels">
+
+    <Grid RowDefinitions="Auto,*,Auto" Padding="24,8,24,24" RowSpacing="12">
+
+        <!-- Cabeçalho -->
+        <StackPanel Grid.Row="0" Spacing="4">
+            <TextBlock Style="{StaticResource TitleTextBlockStyle}" Text="{x:Bind ViewModel.Programa.Nome, Mode=OneWay}" />
+            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" Text="{x:Bind ViewModel.Mensagem, Mode=OneWay}" />
+        </StackPanel>
+
+        <!-- Painéis: só um fica visível por vez, conforme a etapa (cada Mostrar* vem do ViewModel). -->
+        <Grid Grid.Row="1">
+
+            <!-- 1. Confirmação: modo de desinstalação -->
+            <StackPanel Visibility="{x:Bind ViewModel.MostrarConfirmacao, Mode=OneWay}" Spacing="16" MaxWidth="560" HorizontalAlignment="Left">
+                <TextBlock TextWrapping="Wrap"
+                           Text="O desinstalador oficial do programa será executado primeiro; depois procuramos os restos que ele deixou. Nada é apagado sem sua revisão e sem backup." />
+                <RadioButtons x:Name="Modos" Header="Modo" SelectedIndex="0" SelectionChanged="Modos_SelectionChanged">
+                    <RadioButton Content="Padrão (com as telas do próprio programa)" Tag="Padrao" />
+                    <RadioButton Content="Silencioso (sem perguntas)" Tag="Silencioso" />
+                    <RadioButton Content="Forçado (o programa está quebrado; só limpar restos)" Tag="Forcado" />
+                </RadioButtons>
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Desinstalar" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.DesinstalarCommand}" />
+                    <Button Content="Só procurar restos" Command="{x:Bind ViewModel.SomenteVarrerCommand}" />
+                </StackPanel>
+            </StackPanel>
+
+            <!-- 2. Progresso (desinstalando / varrendo / limpando) -->
+            <StackPanel Visibility="{x:Bind ViewModel.EstaOcupado, Mode=OneWay}" Spacing="16"
+                        HorizontalAlignment="Center" VerticalAlignment="Center">
+                <ProgressRing IsActive="{x:Bind ViewModel.EstaOcupado, Mode=OneWay}" Width="56" Height="56" />
+                <Button Content="Cancelar" HorizontalAlignment="Center" Command="{x:Bind ViewModel.CancelarCommand}" />
+            </StackPanel>
+
+            <!-- 3. Revisão: restos agrupados por nível -->
+            <ScrollViewer Visibility="{x:Bind ViewModel.MostrarRevisao, Mode=OneWay}">
+                <ItemsControl ItemsSource="{x:Bind ViewModel.Grupos, Mode=OneWay}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:GrupoNivelViewModel">
+                            <Expander Header="{x:Bind Resumo}" IsExpanded="{x:Bind ExpandidoPorPadrao}"
+                                      HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,0,0,8">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="{x:Bind Descricao}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" TextWrapping="Wrap" />
+                                    <ItemsControl ItemsSource="{x:Bind Itens}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:ResiduoItemViewModel">
+                                                <CheckBox IsChecked="{x:Bind Selecionado, Mode=TwoWay}" IsEnabled="{x:Bind PodeSelecionar}"
+                                                          ToolTipService.ToolTip="{x:Bind Motivos}">
+                                                    <StackPanel>
+                                                        <TextBlock Text="{x:Bind Caminho}" TextTrimming="CharacterEllipsis" />
+                                                        <TextBlock Text="{x:Bind Tipo}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.6" />
+                                                    </StackPanel>
+                                                </CheckBox>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+                            </Expander>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+
+            <!-- 4. Resultado da limpeza (e lista de falhas, se houver) -->
+            <ScrollViewer Visibility="{x:Bind ViewModel.MostrarResultado, Mode=OneWay}">
+                <StackPanel Spacing="8">
+                    <ItemsControl ItemsSource="{x:Bind ViewModel.Falhas}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{x:Bind}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </ScrollViewer>
+
+            <!-- 5. Falha: o usuário decide se procura restos mesmo assim -->
+            <StackPanel Visibility="{x:Bind ViewModel.MostrarFalha, Mode=OneWay}" Spacing="12" MaxWidth="560" HorizontalAlignment="Left">
+                <TextBlock TextWrapping="Wrap" Text="Algo deu errado. Você pode procurar os restos mesmo assim ou tentar de novo." />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Procurar restos mesmo assim" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.SomenteVarrerCommand}" />
+                    <Button Content="Tentar de novo" Command="{x:Bind ViewModel.DesinstalarCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </Grid>
+
+        <!-- Barra de ações (rodapé) -->
+        <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="8">
+            <Button Grid.Column="0" Content="Recomendados" Command="{x:Bind ViewModel.SelecionarRecomendadosCommand}"
+                    Visibility="{x:Bind ViewModel.MostrarRevisao, Mode=OneWay}" />
+            <Button Grid.Column="1" Content="Nenhum" Command="{x:Bind ViewModel.SelecionarNenhumCommand}"
+                    Visibility="{x:Bind ViewModel.MostrarRevisao, Mode=OneWay}" />
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8">
+                <Button Content="Desfazer" Command="{x:Bind ViewModel.DesfazerCommand}"
+                        Visibility="{x:Bind ViewModel.MostrarResultado, Mode=OneWay}" />
+                <Button Content="Remover selecionados" Style="{StaticResource AccentButtonStyle}"
+                        Visibility="{x:Bind ViewModel.MostrarRevisao, Mode=OneWay}"
+                        IsEnabled="{x:Bind ViewModel.PodeRemover, Mode=OneWay}" Click="Remover_Click" />
+                <Button Content="Voltar" Click="Voltar_Click" />
+            </StackPanel>
+        </Grid>
+    </Grid>
+</Page>

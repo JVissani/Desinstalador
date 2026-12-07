@@ -5,7 +5,9 @@
       "src\\Desinstalador.Core\\Desinstalador.Core.csproj",
       "src\\Desinstalador.Infrastructure.Windows\\Desinstalador.Infrastructure.Windows.csproj",
       "src\\Desinstalador.Service\\Desinstalador.Service.csproj",
+      "src\\Desinstalador.Apresentacao\\Desinstalador.Apresentacao.csproj",
       "tests\\Desinstalador.Core.Tests\\Desinstalador.Core.Tests.csproj",
+      "tests\\Desinstalador.Apresentacao.Tests\\Desinstalador.Apresentacao.Tests.csproj",
       "tests\\Desinstalador.Infrastructure.Windows.Tests\\Desinstalador.Infrastructure.Windows.Tests.csproj"
     ]
   }

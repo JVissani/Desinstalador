@@ -5,7 +5,7 @@ using Desinstalador.Core.Abstracoes;
 using Desinstalador.Core.Modelos;
 using Microsoft.Extensions.Logging;
 
-namespace Desinstalador.UI.ViewModels;
+namespace Desinstalador.Apresentacao.ViewModels;
 
 /// <summary>
 /// Estado e comandos da tela "Programas instalados" (padrão MVVM: a tela só exibe; a lógica fica aqui).
@@ -25,6 +25,9 @@ public sealed partial class ProgramasViewModel : ObservableObject
     }
 
     public ObservableCollection<ProgramaInstalado> Programas { get; } = new();
+
+    /// <summary>Lista completa (sem filtro). A classificação usa as "outras" instalações para não apagar o que é compartilhado.</summary>
+    public IReadOnlyList<ProgramaInstalado> Todos => _todos;
 
     [ObservableProperty]
     private string _filtro = string.Empty;

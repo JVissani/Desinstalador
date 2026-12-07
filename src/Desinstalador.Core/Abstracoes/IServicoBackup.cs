@@ -16,4 +16,7 @@ public interface IServicoBackup
 
     /// <summary>Devolve ao sistema o que foi salvo no ponto de restauração.</summary>
     Task<ResultadoRestauracao> RestaurarAsync(PontoRestauracao ponto, CancellationToken cancelamento = default);
+
+    /// <summary>Lista os pontos de restauração existentes, do mais recente ao mais antigo (alimenta a tela "Desfazer").</summary>
+    Task<IReadOnlyList<PontoRestauracao>> ListarAsync(CancellationToken cancelamento = default);
 }

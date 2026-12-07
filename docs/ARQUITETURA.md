@@ -18,7 +18,8 @@ A parte mais sensível é o item 3: um falso positivo pode apagar algo que não 
 | `Core` | nada | Modelos, contratos (interfaces) e a regra de classificação. Testável em qualquer sistema. |
 | `Infrastructure.Windows` | Core | Tudo que fala com o Windows: registro, MSI, Store, arquivos, ETW. |
 | `Service` | Core, Infrastructure | Processo **elevado** (administrador) que executa as operações privilegiadas. |
-| `UI` | Core, Infrastructure | Interface WinUI 3 (MVVM). Roda como usuário comum. |
+| `Apresentacao` | Core | ViewModels (MVVM) das telas: máquina de estados do assistente, seleção por nível, desfazer. Sem tipos do WinUI, por isso é testável em qualquer sistema. |
+| `UI` | Apresentacao, Core, Infrastructure | Só XAML e código de tela (diálogos, navegação) ligados aos ViewModels. Roda como usuário comum. |
 
 A seta de dependência sempre aponta para o `Core`. Assim, trocar a interface ou o jeito de ler o Windows não altera as regras de negócio.
 
@@ -117,7 +118,7 @@ O executor nunca lança exceção por falha do desinstalador: devolve `Resultado
 - Arquivos em uso (travados) não são removidos: a falha informa o motivo. (Agendar a remoção para o próximo boot fica para depois.)
 - Permissões (ACL), proprietário e fluxos alternativos NTFS **não** são preservados no backup/restauração.
 - A pasta de backups (padrão `%ProgramData%\Desinstalador\Backups`) herda as permissões do ProgramData e pode conter dados de usuários; restringir o acesso a administradores está no roteiro.
-- Não há ainda listagem/expiração automática de backups antigos.
+- A listagem de backups existe (`IServicoBackup.ListarAsync`, usada na tela "Desfazer"); a expiração automática de backups antigos ainda não.
 
 ## 4. Como o programa funciona depois de pronto
 
@@ -133,7 +134,7 @@ O executor nunca lança exceção por falha do desinstalador: devolve `Resultado
 3. ✅ Varredor de restos (somente leitura): pastas, atalhos, registro (inclui inicialização automática), serviços e tarefas agendadas — ver seção 3.1.
 4. ✅ Executor do desinstalador oficial (`UninstallString`, `msiexec`, silencioso, forçado) — ver seção 3.2.
 5. ✅ Backup/restauração e removedor de restos (arquivos, pastas, atalhos, chaves e valores do registro) — ver seção 3.3. ⬜ Faltam serviços e tarefas agendadas.
-6. ⬜ Interface completa: detalhes do programa, revisão de restos por nível, lote, progresso.
+6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ⬜ Faltam: progresso item a item, detalhes do programa, ordenação/colunas.
 7. ⬜ Monitor de instalações em tempo real (ETW, sem driver).
 8. ⬜ Gerenciador de inicialização, extensões de navegador, exclusão segura, instalador `Setup.exe`.
 

@@ -35,6 +35,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Desinstalador.Core\Desinstalador.Core.csproj" />
+    <ProjectReference Include="..\Desinstalador.Apresentacao\Desinstalador.Apresentacao.csproj" />
     <ProjectReference Include="..\Desinstalador.Infrastructure.Windows\Desinstalador.Infrastructure.Windows.csproj" />
   </ItemGroup>
 

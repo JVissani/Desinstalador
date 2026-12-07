@@ -54,6 +54,46 @@ public sealed class ServicoBackup : IServicoBackup
         return Task.Run(() => Restaurar(ponto, cancelamento), cancelamento);
     }
 
+    public Task<IReadOnlyList<PontoRestauracao>> ListarAsync(CancellationToken cancelamento = default)
+        => Task.Run(() => Listar(cancelamento), cancelamento);
+
+    private IReadOnlyList<PontoRestauracao> Listar(CancellationToken cancelamento)
+    {
+        var pontos = new List<PontoRestauracao>();
+        if (!Directory.Exists(_opcoes.PastaRaiz))
+        {
+            return pontos;
+        }
+
+        foreach (var pasta in Directory.EnumerateDirectories(_opcoes.PastaRaiz))
+        {
+            cancelamento.ThrowIfCancellationRequested();
+
+            // Só o manifesto (escrito por último, atomicamente) prova que o backup está completo.
+            // Pasta sem manifesto = backup interrompido: ignoramos em vez de oferecer algo que não restaura.
+            var manifesto = Path.Combine(pasta, NomeManifesto);
+            if (!File.Exists(manifesto))
+            {
+                continue;
+            }
+
+            try
+            {
+                var m = JsonSerializer.Deserialize<ManifestoBackup>(File.ReadAllText(manifesto), Json);
+                if (m is not null)
+                {
+                    pontos.Add(new PontoRestauracao(m.Id, m.CriadoEm, m.Descricao, pasta));
+                }
+            }
+            catch (Exception ex) when (ex is JsonException or IOException or UnauthorizedAccessException)
+            {
+                _log.LogWarning(ex, "Backup ilegível ignorado: {Pasta}.", pasta);
+            }
+        }
+
+        return pontos.OrderByDescending(p => p.CriadoEm).ToList();
+    }
+
     // =====================================================================================================
     // CRIAR
     // =====================================================================================================

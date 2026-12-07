@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Apresentação: ViewModels (MVVM) da interface. É net8.0 puro, SEM tipos do WinUI.
+    Por quê: a lógica das telas (fluxo de desinstalação, seleção de restos, desfazer) é a parte
+    que mais precisa de teste, e o projeto WinUI só compila no Windows. Separando, os testes rodam em qualquer sistema,
+    e o projeto UI fica só com XAML "burro" ligado a estes ViewModels.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Desinstalador.Apresentacao</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.0" />
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="8.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Desinstalador.Core\Desinstalador.Core.csproj" />
+  </ItemGroup>
+
+</Project>
