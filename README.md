@@ -36,16 +36,28 @@ Pré-requisitos:
 
 Passos:
 1. Abra `Desinstalador.sln` no Visual Studio.
-2. Na barra superior, escolha a plataforma **x64** (ou ARM64) — a UI não aceita "Any CPU".
+2. Deixe a plataforma da solução em **Any CPU** (a única que o `.sln` declara). Não há problema: a
+   solução já mapeia `Desinstalador.UI` para **x64** dentro de "Any CPU", e os demais projetos
+   (net8.0) continuam Any CPU.
 3. Defina `Desinstalador.UI` como projeto de inicialização e pressione **F5**.
 
 Pela linha de comando (PowerShell):
 
 ```powershell
 dotnet restore Desinstalador.sln
-dotnet build Desinstalador.sln -c Debug -p:Platform=x64
+dotnet build Desinstalador.sln -c Debug
 dotnet test tests/Desinstalador.Core.Tests
 dotnet test tests/Desinstalador.Infrastructure.Windows.Tests
+```
+
+Não passe `-p:Platform=x64` para a **solução**: o `.sln` só declara `Debug|Any CPU` e
+`Release|Any CPU`, então o MSBuild recusa com `error MSB4126: A configuração da solução
+especificada "Debug|x64" é inválida`. A UI sai em x64 mesmo assim, por causa do mapeamento da
+solução. Para gerar a UI em **ARM64**, compile o projeto diretamente (aí a plataforma vale para o
+projeto, não para a solução):
+
+```powershell
+dotnet build src/Desinstalador.UI -c Debug -p:Platform=ARM64 -r win-arm64
 ```
 
 ### Só o Core, os testes e o serviço (qualquer sistema)
