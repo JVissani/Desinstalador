@@ -24,6 +24,7 @@
                 <NavigationViewItem Content="Programas" Tag="programas" Icon="AllApps" />
                 <NavigationViewItem Content="Desfazer" Tag="desfazer" Icon="Undo" />
                 <NavigationViewItem Content="Inicialização" Tag="inicializacao" Icon="Play" />
+                <NavigationViewItem Content="Exclusão segura" Tag="triturar" Icon="Delete" />
                 <NavigationViewItem Content="Monitor de instalações" Tag="monitor" Icon="View" />
             </NavigationView.MenuItems>
 
