@@ -115,7 +115,7 @@ O executor nunca lança exceção por falha do desinstalador: devolve `Resultado
 
 **Limitações conhecidas (a tratar):**
 - Serviços e tarefas: ver a subseção abaixo (3.4). Sem o `IGerenciadorSistema` configurado, continuam aparecendo como "ainda não é suportada".
-- Cada `sc.exe`/`schtasks.exe` roda com pedido de administrador (`runas`); sem o `Service` elevado, o Windows pode mostrar **um aviso do UAC por comando**. O `Service` elevado (roteiro) resolve isso.
+- Cada `sc.exe`/`schtasks.exe` roda com pedido de administrador (`runas`); sem o serviço elevado (seção 3.5), o Windows pode mostrar **um aviso do UAC por comando**.
 - Arquivos em uso (travados) não são removidos: a falha informa o motivo. (Agendar a remoção para o próximo boot fica para depois.)
 - Permissões (ACL), proprietário e fluxos alternativos NTFS **não** são preservados no backup/restauração.
 - A pasta de backups (padrão `%ProgramData%\Desinstalador\Backups`) herda as permissões do ProgramData e pode conter dados de usuários; restringir o acesso a administradores está no roteiro.
@@ -132,6 +132,17 @@ Usam as ferramentas oficiais do Windows (`sc.exe` e `schtasks.exe`, chamadas pel
 - **Regra comum:** o removedor só aceita o que o backup soube salvar (mesmo `ValidadorSistema`); item recusado vira falha isolada e **não** bloqueia os demais nem o backup.
 - **Ainda não testado no Windows real:** a chamada real a `sc.exe`/`schtasks.exe` e a restauração real de tarefas. Teste numa máquina virtual.
 
+### 3.5 Serviço elevado (administrador)
+
+A interface roda como usuário comum; o `Desinstalador.Service` (SYSTEM) executa backup, restauração e remoção. O aviso do UAC aparece **uma vez**, ao instalar o serviço (`scripts\instalar-servico.ps1`). Na partida, a interface faz um *ping* de 1 s; se o serviço responde, `IServicoBackup` e `IRemovedorResiduos` passam a ser as versões **remotas** (o resto do programa nem percebe); se não, o app segue com as locais.
+
+- **Canal:** named pipe `Desinstalador.Elevado`, mensagens com tamanho + JSON (máx. 4 MiB, validado antes de alocar), um pedido por conexão.
+- **Só 5 operações** (ping, criar backup, restaurar, listar, remover). **Não existe "executar comando"**: o serviço faz só o que o Desinstalador já faz, com as mesmas validações.
+- **Quem pode falar (duas camadas):** (1) a ACL do pipe — SYSTEM e Administradores (controle total), os SIDs listados na instalação (leitura/escrita) e **rede negada**; (2) a cada pedido o serviço identifica o cliente (`RunAsClient`) e só aceita administrador elevado ou SID da lista. O pipe é criado com `FirstPipeInstance` para ninguém ocupar o nome antes do serviço.
+- **O cliente não é confiável:** o serviço ignora o "nível" dos itens (repete proteção de caminho, driver, svchost...), limita itens por pedido, não copia no backup caminhos protegidos (não vira "leitor" do sistema) e, para restaurar, recebe só o **Id** — a pasta vem do cadastro do próprio serviço, nunca do cliente. A pasta de backups tem ACL só para SYSTEM/Administradores (um backup forjado restauraria arquivos como SYSTEM).
+- **Robustez:** cliente que manda lixo ou fica calado não derruba nem prende o serviço (tempo limite de leitura, máx. de conexões simultâneas); falha do pedido inteiro volta como falha de cada item.
+- **Limitações:** o cliente não verifica que o pipe pertence ao serviço verdadeiro (um programa que ocupasse o nome antes do serviço subir só receberia listas de itens, sem ganhar privilégio); a remoção não exige, no servidor, um backup prévio (a ordem "backup → remoção" é garantida pelo orquestrador no cliente); o instalador do serviço precisa colocar o `.exe` em pasta que usuário comum não altera; **nada disto rodou em Windows real** (ACL, `RunAsClient` e o script `.ps1`), então teste numa máquina virtual.
+
 ## 4. Como o programa funciona depois de pronto
 
 - **Instalação:** um `Setup.exe` (Inno Setup ou WiX) copia os arquivos, cria atalhos (Menu Iniciar/Área de Trabalho) e registra o programa em `Uninstall` — ele aparece na própria lista.
@@ -147,8 +158,9 @@ Usam as ferramentas oficiais do Windows (`sc.exe` e `schtasks.exe`, chamadas pel
 4. ✅ Executor do desinstalador oficial (`UninstallString`, `msiexec`, silencioso, forçado) — ver seção 3.2.
 5. ✅ Backup/restauração e removedor de restos (arquivos, pastas, atalhos, chaves e valores do registro) — ver seção 3.3. ✅ Serviços e tarefas agendadas (seção 3.4).
 6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ⬜ Faltam: progresso item a item, detalhes do programa, ordenação/colunas.
-7. ⬜ Monitor de instalações em tempo real (ETW, sem driver).
-8. ⬜ Gerenciador de inicialização, extensões de navegador, exclusão segura, instalador `Setup.exe`.
+7. ✅ Serviço elevado por named pipe (seção 3.5).
+8. ⬜ Monitor de instalações em tempo real (ETW, sem driver).
+9. ⬜ Gerenciador de inicialização, extensões de navegador, exclusão segura, instalador `Setup.exe`.
 
 ## 6. Política de sala limpa
 

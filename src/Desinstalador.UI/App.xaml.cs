@@ -15,6 +15,9 @@ public partial class App : Application
     /// </summary>
     public static IServiceProvider Servicos { get; } = ConfigurarServicos();
 
+    /// <summary>Verdadeiro quando o serviço elevado foi encontrado na partida (a tela pode informar o usuário).</summary>
+    public static bool ModoElevadoAtivo { get; private set; }
+
     public App()
     {
         InitializeComponent();
@@ -32,6 +35,10 @@ public partial class App : Application
 
         servicos.AddLogging();
         servicos.AddInfraestruturaWindows();
+
+        // Se o serviço elevado estiver instalado e respondendo, backup e remoção passam por ele (sem UAC a cada operação).
+        // Se não estiver, o app segue com as implementações locais.
+        ModoElevadoAtivo = servicos.UsarServicoElevadoSeDisponivel();
         // Singleton: a lista de programas fica em cache ao navegar entre telas (não relê o registro toda vez).
         servicos.AddSingleton<ProgramasViewModel>();
         // Transient: cada desinstalação começa com um assistente limpo.

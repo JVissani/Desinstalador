@@ -1,19 +1,22 @@
+using Desinstalador.Infrastructure.Windows.Elevado;
+
 namespace Desinstalador.Service;
 
 /// <summary>
-/// Esqueleto do serviço elevado. Hoje apenas mantém o processo vivo.
+/// Hospeda o servidor do named pipe: a interface (usuário comum) pede backup, restauração e remoção, e este processo
+/// (elevado) executa — assim o Windows mostra o aviso do UAC uma vez (ao instalar o serviço), e não a cada operação.
 /// </summary>
 /// <remarks>
-/// Próximas etapas (ver docs/ARQUITETURA.md):
-///  - Servidor de "named pipe" com ACL restrita, para a interface enviar comandos (remover restos, criar backup);
-///  - Monitor de instalações via ETW (arquivos e registro criados durante um instalador).
+/// Ainda no roteiro: monitor de instalações via ETW (arquivos e registro criados durante um instalador).
 /// </remarks>
 public sealed class Worker : BackgroundService
 {
+    private readonly ServidorPipeElevado _servidor;
     private readonly ILogger<Worker> _log;
 
-    public Worker(ILogger<Worker> log)
+    public Worker(ServidorPipeElevado servidor, ILogger<Worker> log)
     {
+        _servidor = servidor;
         _log = log;
     }
 
@@ -23,8 +26,7 @@ public sealed class Worker : BackgroundService
 
         try
         {
-            // Espera indefinidamente até o serviço ser parado.
-            await Task.Delay(Timeout.Infinite, cancelamento);
+            await _servidor.ExecutarAsync(cancelamento);
         }
         catch (OperationCanceledException)
         {

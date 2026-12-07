@@ -3,6 +3,7 @@ using Desinstalador.Core.Classificacao;
 using Desinstalador.Core.Desinstalacao;
 using Desinstalador.Core.Limpeza;
 using Desinstalador.Infrastructure.Windows.Desinstalacao;
+using Desinstalador.Infrastructure.Windows.Elevado;
 using Desinstalador.Infrastructure.Windows.Limpeza;
 using Desinstalador.Infrastructure.Windows.Programas;
 using Desinstalador.Infrastructure.Windows.Registro;
@@ -52,5 +53,47 @@ public static class ExtensoesServicos
         servicos.AddSingleton<IClassificadorResiduos>(p => new ClassificadorResiduos(p.GetRequiredService<OpcoesClassificacao>()));
 
         return servicos;
+    }
+
+    /// <summary>
+    /// Lado do SERVIÇO: registra o processador e o servidor do pipe. As implementações locais (registradas por
+    /// <see cref="AddInfraestruturaWindows"/>) é que executam o trabalho, já com privilégio de administrador.
+    /// </summary>
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public static IServiceCollection AddServidorElevado(this IServiceCollection servicos, OpcoesElevado opcoes)
+    {
+        servicos.AddSingleton(opcoes);
+        servicos.AddSingleton<IAutorizadorPipe, AutorizadorPipeWindows>();
+        servicos.AddSingleton<ProcessadorElevado>();
+        servicos.AddSingleton(p => new ServidorPipeElevado(
+            p.GetRequiredService<ProcessadorElevado>(),
+            p.GetRequiredService<IAutorizadorPipe>(),
+            primeira => FabricaPipeWindows.Criar(opcoes, primeira),
+            opcoes,
+            p.GetRequiredService<Microsoft.Extensions.Logging.ILogger<ServidorPipeElevado>>()));
+        return servicos;
+    }
+
+    /// <summary>
+    /// Lado da INTERFACE: se o serviço elevado estiver instalado e respondendo, troca backup e remoção pelas versões
+    /// remotas (sem avisos de UAC por operação). Se não estiver, mantém as locais — o app continua funcionando.
+    /// Devolve true quando o modo elevado ficou ativo.
+    /// </summary>
+    public static bool UsarServicoElevadoSeDisponivel(this IServiceCollection servicos, OpcoesElevado? opcoes = null)
+    {
+        opcoes ??= new OpcoesElevado();
+        var cliente = new ClientePipeElevado(opcoes);
+
+        // Verificação única, com tempo curto (1 s: sem serviço instalado, o app não pode demorar para abrir), na partida do app. (Task.Run evita travar por contexto de UI.)
+        var tipos = Task.Run(() => cliente.TentarConectarAsync(TimeSpan.FromSeconds(1))).GetAwaiter().GetResult();
+        if (tipos is null)
+        {
+            return false;
+        }
+
+        servicos.AddSingleton(cliente);
+        servicos.Replace(ServiceDescriptor.Singleton<IServicoBackup>(new ServicoBackupRemoto(cliente)));
+        servicos.Replace(ServiceDescriptor.Singleton<IRemovedorResiduos>(new RemovedorResiduosRemoto(cliente, tipos)));
+        return true;
     }
 }
