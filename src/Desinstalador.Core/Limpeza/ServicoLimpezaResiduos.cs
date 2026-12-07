@@ -1,0 +1,87 @@
+using Desinstalador.Core.Abstracoes;
+using Desinstalador.Core.Modelos;
+
+namespace Desinstalador.Core.Limpeza;
+
+/// <summary>Resultado de uma limpeza completa (backup + remoção).</summary>
+/// <param name="PontoRestauracao">Backup criado antes de remover; <c>null</c> se nada foi removido.</param>
+/// <param name="Remocao">O que foi removido e o que falhou (inclui itens recusados, com o motivo).</param>
+/// <param name="ErroBackup">Se preenchido, o backup falhou e NADA foi removido.</param>
+public sealed record ResultadoLimpeza(PontoRestauracao? PontoRestauracao, ResultadoRemocao Remocao, string? ErroBackup = null)
+{
+    public bool BackupFalhou => ErroBackup is not null;
+}
+
+/// <summary>
+/// Orquestra a limpeza: backup COMPLETO primeiro, remoção depois. Sem backup, não há remoção.
+/// </summary>
+/// <remarks>
+/// Por que isto fica separado do removedor: a regra "nunca apagar sem ter como desfazer" é de negócio e precisa valer
+/// independentemente de como cada tipo de item é apagado. Aqui ela está em um único lugar, testada.
+/// </remarks>
+public sealed class ServicoLimpezaResiduos
+{
+    private readonly IServicoBackup _backup;
+    private readonly IRemovedorResiduos _removedor;
+
+    public ServicoLimpezaResiduos(IServicoBackup backup, IRemovedorResiduos removedor)
+    {
+        _backup = backup;
+        _removedor = removedor;
+    }
+
+    public async Task<ResultadoLimpeza> LimparAsync(
+        string descricao,
+        IReadOnlyCollection<ItemResidual> itens,
+        CancellationToken cancelamento = default)
+    {
+        ArgumentNullException.ThrowIfNull(itens);
+
+        var recusados = new List<FalhaRemocao>();
+        var aceitos = new List<ItemResidual>();
+        var vistos = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var item in itens)
+        {
+            if (!item.PodeSerRemovido)
+            {
+                recusados.Add(new FalhaRemocao(item, "Item protegido do sistema: não pode ser removido."));
+            }
+            else if (!_removedor.Suporta(item.Tipo))
+            {
+                // Filtrado ANTES do backup: um tipo sem suporte não pode bloquear a limpeza dos demais itens.
+                recusados.Add(new FalhaRemocao(item, $"Remoção de '{item.Tipo}' ainda não é suportada."));
+            }
+            else if (vistos.Add($"{item.Tipo}|{item.Caminho}"))
+            {
+                aceitos.Add(item);
+            }
+        }
+
+        if (aceitos.Count == 0)
+        {
+            return new ResultadoLimpeza(null, new ResultadoRemocao(0, recusados));
+        }
+
+        PontoRestauracao ponto;
+        try
+        {
+            ponto = await _backup.CriarAsync(descricao, aceitos, cancelamento);
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            // Sem backup completo NADA é removido. Devolvemos o motivo para a interface explicar ao usuário.
+            return new ResultadoLimpeza(null, new ResultadoRemocao(0, recusados), $"Não foi possível criar o backup; nada foi removido. {ex.Message}");
+        }
+
+        var remocao = await _removedor.RemoverAsync(aceitos, cancelamento);
+
+        return new ResultadoLimpeza(
+            ponto,
+            new ResultadoRemocao(remocao.Removidos, remocao.Falhas.Concat(recusados).ToList()));
+    }
+}

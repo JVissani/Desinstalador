@@ -43,10 +43,25 @@ internal sealed class PoliticaCaminhosProtegidos
 
     public bool EhProtegido(string caminho)
     {
+        // Caminho vazio ou de REDE (\\servidor\pasta): nunca mexemos. Caminhos de rede escapam de todas as regras locais.
+        var bruto = caminho.TrimStart();
+        if (bruto.Length == 0 || bruto.StartsWith(@"\\", StringComparison.Ordinal) || bruto.StartsWith("//", StringComparison.Ordinal))
+        {
+            return true;
+        }
+
         var trechos = Segmentar(caminho);
 
-        // Raiz do disco (ou caminho vazio): nunca mexer.
+        // Raiz do disco: nunca mexer.
         if (trechos.Length == 0)
+        {
+            return true;
+        }
+
+        // Caminho AMBÍGUO é tratado como protegido. O Windows resolve vários "apelidos" para o mesmo lugar
+        // ("..", "PROGRA~1", "Windows.", "\\?\C:\..."), o que permitiria contornar as regras abaixo, que comparam texto.
+        // Recusar é seguro: um caminho legítimo encontrado pelo varredor nunca tem essas formas.
+        if (trechos.Any(EhTrechoAmbiguo))
         {
             return true;
         }
@@ -64,6 +79,14 @@ internal sealed class PoliticaCaminhosProtegidos
 
         return _prefixos.Any(prefixo => trechos.Length >= prefixo.Length && IniciaCom(trechos, prefixo));
     }
+
+    private static readonly Regex NomeCurto83 = new(@"~\d", RegexOptions.Compiled);
+
+    private static bool EhTrechoAmbiguo(string trecho)
+        => trecho is "." or ".."
+           || trecho.IndexOfAny(new[] { '*', '?', '<', '>', '|', '"', ':' }) >= 0   // curingas, caracteres inválidos e fluxos alternativos (arquivo:fluxo)
+           || NomeCurto83.IsMatch(trecho)                                           // nomes curtos 8.3 (PROGRA~1)
+           || trecho.EndsWith('.') || trecho.EndsWith(' ');                         // o Windows ignora ponto/espaço no fim
 
     /// <summary>
     /// Trechos da pasta de instalação do programa, ou <c>null</c> se ela não for CONFIÁVEL.

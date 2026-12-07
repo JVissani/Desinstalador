@@ -96,6 +96,29 @@ Fluxo: **planejar → executar → interpretar o código de saída → verificar
 
 O executor nunca lança exceção por falha do desinstalador: devolve `ResultadoDesinstalacao` com a mensagem, sempre citando o programa e o Id nos logs. Só o cancelamento pelo chamador propaga `OperationCanceledException`.
 
+### 3.3 Backup e remoção de restos
+
+**Regra central: sem backup completo, nada é removido.** O `ServicoLimpezaResiduos` (Core) faz: filtrar → **backup** → **remoção**.
+
+1. **Filtro:** itens protegidos, de tipo ainda não suportado ou duplicados são separados e voltam como falha com o motivo; eles **não** bloqueiam os demais.
+2. **Backup** (`ServicoBackup`): cada ponto de restauração é uma pasta (`manifesto.json` + `dados\`).
+   - Pastas e arquivos são copiados (sem seguir links simbólicos), cada um com **SHA-256**; limite de tamanho configurável (padrão 2 GiB) — se estourar, o backup falha **antes** de copiar.
+   - Registro: a árvore é exportada com o **tipo original** de cada valor (DWORD, QWORD, binário, multi-string e texto com `%VARIAVEIS%` **sem expandir**), com limites de profundidade e de quantidade de chaves.
+   - O manifesto é gravado **por último e de forma atômica**; pasta sem manifesto = backup incompleto, nunca usado. Qualquer falha **apaga o backup parcial** e cita o item que falhou.
+3. **Remoção** (`RemovedorResiduos`), com três camadas de proteção independentes do nível recebido (o item pode ter sido forjado):
+   - nível `Protegido` é recusado;
+   - o caminho é conferido **de novo** (`ProtecaoCaminhos`), que também trata como protegido tudo que for **ambíguo**: `..`, nomes 8.3 (`PROGRA~1`), ponto/espaço no fim, curingas, fluxos `arquivo:fluxo`, prefixo `\\?\` e caminhos de rede;
+   - raízes de disco e de hive do registro nunca são apagadas.
+   Links simbólicos: remove-se só o link, nunca o destino. Arquivos somente leitura têm o atributo limpo antes de apagar. Item que já não existe conta como removido. Falha em um item é registrada com o caminho exato e os demais seguem.
+4. **Restauração:** confere o SHA-256 de cada cópia **antes** de devolvê-la (cópia adulterada/corrompida não volta ao sistema); uma entrada com problema não impede as outras; o resultado lista cada falha.
+
+**Limitações conhecidas (a tratar):**
+- Serviços e tarefas agendadas **ainda não** são removidos nem salvos: exigem o gerenciador de serviços (parar e excluir) e o agendador de tarefas. Aparecem como "ainda não é suportada".
+- Arquivos em uso (travados) não são removidos: a falha informa o motivo. (Agendar a remoção para o próximo boot fica para depois.)
+- Permissões (ACL), proprietário e fluxos alternativos NTFS **não** são preservados no backup/restauração.
+- A pasta de backups (padrão `%ProgramData%\Desinstalador\Backups`) herda as permissões do ProgramData e pode conter dados de usuários; restringir o acesso a administradores está no roteiro.
+- Não há ainda listagem/expiração automática de backups antigos.
+
 ## 4. Como o programa funciona depois de pronto
 
 - **Instalação:** um `Setup.exe` (Inno Setup ou WiX) copia os arquivos, cria atalhos (Menu Iniciar/Área de Trabalho) e registra o programa em `Uninstall` — ele aparece na própria lista.
@@ -109,7 +132,7 @@ O executor nunca lança exceção por falha do desinstalador: devolve `Resultado
 2. ✅ Provedor de programas via registro (Win32/MSI, 64/32 bits, usuário) — falta cobrir apps da Store (`PackageManager`).
 3. ✅ Varredor de restos (somente leitura): pastas, atalhos, registro (inclui inicialização automática), serviços e tarefas agendadas — ver seção 3.1.
 4. ✅ Executor do desinstalador oficial (`UninstallString`, `msiexec`, silencioso, forçado) — ver seção 3.2.
-5. ⬜ Backup/restauração (exportar chaves `.reg` + cópia de arquivos) e removedor com confirmação.
+5. ✅ Backup/restauração e removedor de restos (arquivos, pastas, atalhos, chaves e valores do registro) — ver seção 3.3. ⬜ Faltam serviços e tarefas agendadas.
 6. ⬜ Interface completa: detalhes do programa, revisão de restos por nível, lote, progresso.
 7. ⬜ Monitor de instalações em tempo real (ETW, sem driver).
 8. ⬜ Gerenciador de inicialização, extensões de navegador, exclusão segura, instalador `Setup.exe`.

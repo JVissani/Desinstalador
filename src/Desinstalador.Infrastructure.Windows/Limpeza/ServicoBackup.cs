@@ -1,0 +1,414 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Desinstalador.Core.Abstracoes;
+using Desinstalador.Core.Modelos;
+using Desinstalador.Infrastructure.Windows.Registro;
+using Microsoft.Extensions.Logging;
+
+namespace Desinstalador.Infrastructure.Windows.Limpeza;
+
+/// <summary>
+/// Backup e restauração de arquivos, pastas e registro. Cada ponto de restauração é uma pasta autossuficiente:
+/// <c>manifesto.json</c> (índice) + <c>dados\</c> (cópias dos arquivos).
+/// </summary>
+/// <remarks>
+/// Regras de segurança:
+///  - TUDO ou NADA: se qualquer item não puder ser salvo, a exceção sobe, o backup parcial é apagado e a limpeza não começa.
+///  - O manifesto é gravado por último e de forma atômica; uma pasta sem manifesto é um backup incompleto e nunca é usada.
+///  - Cada arquivo tem SHA-256; na restauração, cópia corrompida é recusada em vez de devolvida ao sistema.
+///  - Links simbólicos/junções não são seguidos (poderiam levar o backup para fora da pasta ou formar laços).
+/// Limitação conhecida: permissões (ACL) e fluxos alternativos NTFS não são preservados; ver docs/ARQUITETURA.md.
+/// </remarks>
+public sealed class ServicoBackup : IServicoBackup
+{
+    private const string NomeManifesto = "manifesto.json";
+    private const string PastaDados = "dados";
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        WriteIndented = true,
+        Converters = { new JsonStringEnumConverter() },
+    };
+
+    private readonly OpcoesBackup _opcoes;
+    private readonly IRegistroEscrita _registro;
+    private readonly ILogger<ServicoBackup> _log;
+
+    public ServicoBackup(OpcoesBackup opcoes, IRegistroEscrita registro, ILogger<ServicoBackup> log)
+    {
+        _opcoes = opcoes;
+        _registro = registro;
+        _log = log;
+    }
+
+    public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+    {
+        ArgumentNullException.ThrowIfNull(itens);
+        return Task.Run(() => Criar(descricao, itens, cancelamento), cancelamento);
+    }
+
+    public Task<ResultadoRestauracao> RestaurarAsync(PontoRestauracao ponto, CancellationToken cancelamento = default)
+    {
+        ArgumentNullException.ThrowIfNull(ponto);
+        return Task.Run(() => Restaurar(ponto, cancelamento), cancelamento);
+    }
+
+    // =====================================================================================================
+    // CRIAR
+    // =====================================================================================================
+
+    private PontoRestauracao Criar(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento)
+    {
+        var id = Guid.NewGuid();
+        var pasta = Path.Combine(_opcoes.PastaRaiz, id.ToString("N"));
+        var manifesto = new ManifestoBackup { Id = id, CriadoEm = DateTimeOffset.UtcNow, Descricao = descricao };
+        long bytesTotal = 0;
+
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(pasta, PastaDados));
+
+            var indice = 0;
+            foreach (var item in itens)
+            {
+                cancelamento.ThrowIfCancellationRequested();
+
+                try
+                {
+                    manifesto.Entradas.Add(SalvarItem(item, indice, pasta, ref bytesTotal));
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException and not FalhaBackupException)
+                {
+                    // Dizemos EXATAMENTE qual item impediu o backup.
+                    throw new FalhaBackupException($"Falha ao salvar '{item.Caminho}' ({item.Tipo}): {ex.Message}", ex);
+                }
+
+                indice++;
+            }
+
+            // Manifesto por último e de forma atômica (arquivo temporário + renomear).
+            var destino = Path.Combine(pasta, NomeManifesto);
+            var temporario = destino + ".tmp";
+            File.WriteAllText(temporario, JsonSerializer.Serialize(manifesto, Json));
+            File.Move(temporario, destino, overwrite: true);
+
+            _log.LogInformation("Backup {Id} criado: {Itens} item(ns), {Bytes} byte(s) em {Pasta}.", id, manifesto.Entradas.Count, bytesTotal, pasta);
+            return new PontoRestauracao(id, manifesto.CriadoEm, descricao, pasta);
+        }
+        catch (Exception ex)
+        {
+            // Backup parcial é perigoso (parece válido, mas não é): apagamos tudo.
+            ApagarPastaSilenciosamente(pasta);
+            if (ex is not OperationCanceledException)
+            {
+                _log.LogError(ex, "Falha ao criar o backup {Id}.", id);
+            }
+
+            throw;
+        }
+    }
+
+    private EntradaBackup SalvarItem(ItemResidual item, int indice, string pastaBackup, ref long bytesTotal)
+    {
+        var entrada = new EntradaBackup { Indice = indice, Tipo = item.Tipo, CaminhoOriginal = item.Caminho };
+        var dados = Path.Combine(pastaBackup, PastaDados, indice.ToString());
+
+        switch (item.Tipo)
+        {
+            case TipoResiduo.Arquivo:
+            case TipoResiduo.Atalho:
+                if (File.Exists(item.Caminho))
+                {
+                    entrada.Existia = true;
+                    entrada.Arquivos.Add(CopiarArquivo(item.Caminho, Path.Combine(dados, Path.GetFileName(item.Caminho)), Path.GetFileName(item.Caminho), ref bytesTotal));
+                }
+
+                break;
+
+            case TipoResiduo.Pasta:
+                if (Directory.Exists(item.Caminho))
+                {
+                    entrada.Existia = true;
+                    SalvarPasta(item.Caminho, dados, entrada, ref bytesTotal);
+                }
+
+                break;
+
+            case TipoResiduo.ChaveRegistro:
+                if (_registro.Existe(item.Caminho))
+                {
+                    entrada.Existia = true;
+                    var contador = 0;
+                    entrada.Chave = ExportarChave(item.Caminho, UltimoTrecho(item.Caminho), nivel: 0, ref contador);
+                }
+
+                break;
+
+            case TipoResiduo.ValorRegistro:
+                var (chave, nome) = SepararValor(item.Caminho);
+                var valor = _registro.LerValores(chave).FirstOrDefault(v => string.Equals(v.Nome, nome, StringComparison.OrdinalIgnoreCase));
+                if (valor is not null)
+                {
+                    entrada.Existia = true;
+                    entrada.Valor = valor;
+                }
+
+                break;
+
+            default:
+                throw new NotSupportedException($"Backup de '{item.Tipo}' ainda não é suportado.");
+        }
+
+        return entrada;
+    }
+
+    private void SalvarPasta(string origem, string destino, EntradaBackup entrada, ref long bytesTotal)
+    {
+        var arquivos = new List<(FileInfo Arquivo, string Relativo)>();
+        var diretorios = new List<string>();
+        ColetarArvore(new DirectoryInfo(origem), string.Empty, arquivos, diretorios);
+
+        // Conferimos o tamanho ANTES de copiar: falhar cedo evita encher o disco para depois recusar.
+        var tamanho = arquivos.Sum(a => a.Arquivo.Length);
+        if (bytesTotal + tamanho > _opcoes.LimiteBytes)
+        {
+            throw new FalhaBackupException(
+                $"O backup excede o limite de {_opcoes.LimiteBytes / (1024 * 1024)} MiB (esta pasta tem {tamanho / (1024 * 1024)} MiB). Nada será removido.");
+        }
+
+        Directory.CreateDirectory(destino);
+        entrada.Diretorios.AddRange(diretorios);
+
+        foreach (var (arquivo, relativo) in arquivos)
+        {
+            var copia = Path.Combine(destino, relativo.Replace('/', Path.DirectorySeparatorChar));
+            entrada.Arquivos.Add(CopiarArquivo(arquivo.FullName, copia, relativo, ref bytesTotal));
+        }
+    }
+
+    /// <summary>Percorre a árvore sem seguir links simbólicos, anotando arquivos e subpastas (inclusive vazias).</summary>
+    private static void ColetarArvore(DirectoryInfo pasta, string prefixo, List<(FileInfo, string)> arquivos, List<string> diretorios)
+    {
+        foreach (var arquivo in pasta.EnumerateFiles())
+        {
+            if (!arquivo.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                arquivos.Add((arquivo, prefixo + arquivo.Name));
+            }
+        }
+
+        foreach (var sub in pasta.EnumerateDirectories())
+        {
+            if (sub.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                continue;
+            }
+
+            var relativo = prefixo + sub.Name;
+            diretorios.Add(relativo);
+            ColetarArvore(sub, relativo + "/", arquivos, diretorios);
+        }
+    }
+
+    private ArquivoSalvo CopiarArquivo(string origem, string destino, string relativo, ref long bytesTotal)
+    {
+        var tamanho = new FileInfo(origem).Length;
+        if (bytesTotal + tamanho > _opcoes.LimiteBytes)
+        {
+            throw new FalhaBackupException($"O backup excede o limite de {_opcoes.LimiteBytes / (1024 * 1024)} MiB. Nada será removido.");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
+        File.Copy(origem, destino, overwrite: false);
+        bytesTotal += tamanho;
+
+        // O hash é calculado sobre a CÓPIA (o que realmente está guardado), não sobre a origem.
+        return new ArquivoSalvo { Relativo = relativo, Tamanho = tamanho, Sha256 = Hash(destino) };
+    }
+
+    private ChaveSalva ExportarChave(string caminho, string nome, int nivel, ref int contador)
+    {
+        if (nivel > _opcoes.ProfundidadeMaximaRegistro)
+        {
+            throw new FalhaBackupException($"A chave '{caminho}' é funda demais para o backup (mais de {_opcoes.ProfundidadeMaximaRegistro} níveis).");
+        }
+
+        if (++contador > _opcoes.LimiteChavesRegistro)
+        {
+            throw new FalhaBackupException($"A árvore do registro tem mais de {_opcoes.LimiteChavesRegistro} chaves; backup recusado.");
+        }
+
+        var chave = new ChaveSalva { Nome = nome };
+        chave.Valores.AddRange(_registro.LerValores(caminho));
+
+        foreach (var sub in _registro.ListarSubchaves(caminho))
+        {
+            chave.Subchaves.Add(ExportarChave($@"{caminho}\{sub}", sub, nivel + 1, ref contador));
+        }
+
+        return chave;
+    }
+
+    // =====================================================================================================
+    // RESTAURAR
+    // =====================================================================================================
+
+    private ResultadoRestauracao Restaurar(PontoRestauracao ponto, CancellationToken cancelamento)
+    {
+        var caminhoManifesto = Path.Combine(ponto.CaminhoArquivoBackup, NomeManifesto);
+        if (!File.Exists(caminhoManifesto))
+        {
+            return new ResultadoRestauracao(0, new[] { $"Backup incompleto ou inexistente: '{caminhoManifesto}' não foi encontrado." });
+        }
+
+        ManifestoBackup manifesto;
+        try
+        {
+            manifesto = JsonSerializer.Deserialize<ManifestoBackup>(File.ReadAllText(caminhoManifesto), Json)
+                        ?? throw new JsonException("manifesto vazio");
+        }
+        catch (JsonException ex)
+        {
+            return new ResultadoRestauracao(0, new[] { $"Manifesto do backup ilegível: {ex.Message}" });
+        }
+
+        var restaurados = 0;
+        var falhas = new List<string>();
+
+        foreach (var entrada in manifesto.Entradas)
+        {
+            cancelamento.ThrowIfCancellationRequested();
+
+            try
+            {
+                RestaurarEntrada(entrada, ponto.CaminhoArquivoBackup);
+                restaurados++;
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // Uma entrada com problema não impede a restauração das demais; registramos qual falhou.
+                _log.LogError(ex, "Falha ao restaurar '{Caminho}' ({Tipo}) do backup {Id}.", entrada.CaminhoOriginal, entrada.Tipo, manifesto.Id);
+                falhas.Add($"{entrada.CaminhoOriginal} ({entrada.Tipo}): {ex.Message}");
+            }
+        }
+
+        return new ResultadoRestauracao(restaurados, falhas);
+    }
+
+    private void RestaurarEntrada(EntradaBackup entrada, string pastaBackup)
+    {
+        if (!entrada.Existia)
+        {
+            return; // o item já não existia quando o backup foi feito: nada a devolver
+        }
+
+        var dados = Path.Combine(pastaBackup, PastaDados, entrada.Indice.ToString());
+
+        switch (entrada.Tipo)
+        {
+            case TipoResiduo.Arquivo:
+            case TipoResiduo.Atalho:
+                foreach (var arquivo in entrada.Arquivos)
+                {
+                    RestaurarArquivo(Path.Combine(dados, arquivo.Relativo), entrada.CaminhoOriginal, arquivo);
+                }
+
+                break;
+
+            case TipoResiduo.Pasta:
+                Directory.CreateDirectory(entrada.CaminhoOriginal);
+                foreach (var diretorio in entrada.Diretorios)
+                {
+                    Directory.CreateDirectory(Path.Combine(entrada.CaminhoOriginal, diretorio.Replace('/', Path.DirectorySeparatorChar)));
+                }
+
+                foreach (var arquivo in entrada.Arquivos)
+                {
+                    var relativo = arquivo.Relativo.Replace('/', Path.DirectorySeparatorChar);
+                    RestaurarArquivo(Path.Combine(dados, relativo), Path.Combine(entrada.CaminhoOriginal, relativo), arquivo);
+                }
+
+                break;
+
+            case TipoResiduo.ChaveRegistro:
+                RestaurarChave(entrada.CaminhoOriginal, entrada.Chave ?? throw new InvalidDataException("Backup sem dados de registro."));
+                break;
+
+            case TipoResiduo.ValorRegistro:
+                var (chave, _) = SepararValor(entrada.CaminhoOriginal);
+                _registro.CriarChave(chave);
+                _registro.DefinirValor(chave, entrada.Valor ?? throw new InvalidDataException("Backup sem o valor de registro."));
+                break;
+
+            default:
+                throw new NotSupportedException($"Restauração de '{entrada.Tipo}' não é suportada.");
+        }
+    }
+
+    private static void RestaurarArquivo(string copia, string destino, ArquivoSalvo esperado)
+    {
+        if (!File.Exists(copia))
+        {
+            throw new FileNotFoundException($"A cópia '{esperado.Relativo}' não está mais no backup.");
+        }
+
+        // Verificamos ANTES de devolver: um arquivo corrompido não pode voltar ao sistema como se fosse o original.
+        if (!string.Equals(Hash(copia), esperado.Sha256, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidDataException($"A cópia '{esperado.Relativo}' está corrompida (o SHA-256 não confere); não foi restaurada.");
+        }
+
+        Directory.CreateDirectory(Path.GetDirectoryName(destino)!);
+        File.Copy(copia, destino, overwrite: true);
+    }
+
+    private void RestaurarChave(string caminho, ChaveSalva chave)
+    {
+        _registro.CriarChave(caminho);
+
+        foreach (var valor in chave.Valores)
+        {
+            _registro.DefinirValor(caminho, valor);
+        }
+
+        foreach (var sub in chave.Subchaves)
+        {
+            RestaurarChave($@"{caminho}\{sub.Nome}", sub);
+        }
+    }
+
+    // =====================================================================================================
+    // Utilidades
+    // =====================================================================================================
+
+    private static string Hash(string arquivo)
+    {
+        using var fluxo = File.OpenRead(arquivo);
+        return Convert.ToHexString(SHA256.HashData(fluxo));
+    }
+
+    private static string UltimoTrecho(string caminho)
+        => caminho[(caminho.LastIndexOf('\\') + 1)..];
+
+    internal static (string Chave, string Nome) SepararValor(string caminho)
+    {
+        var posicao = caminho.LastIndexOf('\\');
+        return posicao < 0 ? (caminho, string.Empty) : (caminho[..posicao], caminho[(posicao + 1)..]);
+    }
+
+    private void ApagarPastaSilenciosamente(string pasta)
+    {
+        try
+        {
+            if (Directory.Exists(pasta))
+            {
+                Directory.Delete(pasta, recursive: true);
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _log.LogWarning(ex, "Não foi possível apagar o backup parcial em {Pasta}.", pasta);
+        }
+    }
+}

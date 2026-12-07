@@ -1,7 +1,9 @@
 using Desinstalador.Core.Abstracoes;
 using Desinstalador.Core.Classificacao;
 using Desinstalador.Core.Desinstalacao;
+using Desinstalador.Core.Limpeza;
 using Desinstalador.Infrastructure.Windows.Desinstalacao;
+using Desinstalador.Infrastructure.Windows.Limpeza;
 using Desinstalador.Infrastructure.Windows.Programas;
 using Desinstalador.Infrastructure.Windows.Registro;
 using Desinstalador.Infrastructure.Windows.Varredura;
@@ -36,6 +38,14 @@ public static class ExtensoesServicos
         servicos.TryAddSingleton(new OpcoesDesinstalacao());
         servicos.AddSingleton<IExecutorProcessos, ExecutorProcessosWindows>();
         servicos.AddSingleton<IExecutorDesinstalacao, ExecutorDesinstalacao>();
+
+        // Limpeza: o orquestrador garante "backup completo antes de qualquer remoção".
+        servicos.TryAddSingleton(_ => OpcoesBackup.PadraoDoAmbiente());
+        servicos.AddSingleton<IRegistroEscrita, RegistroEscritaWindows>();
+        servicos.AddSingleton(p => new ProtecaoCaminhos(p.GetRequiredService<OpcoesClassificacao>()));
+        servicos.AddSingleton<IServicoBackup, ServicoBackup>();
+        servicos.AddSingleton<IRemovedorResiduos, RemovedorResiduos>();
+        servicos.AddSingleton<ServicoLimpezaResiduos>();
 
         servicos.AddSingleton<IClassificadorResiduos>(p => new ClassificadorResiduos(p.GetRequiredService<OpcoesClassificacao>()));
 

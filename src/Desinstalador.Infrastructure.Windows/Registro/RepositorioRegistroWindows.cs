@@ -30,7 +30,7 @@ public sealed class RepositorioRegistroWindows : IRepositorioRegistro
 
     private T Ler<T>(string caminho, Func<RegistryKey, T> leitura, T padrao)
     {
-        var (hive, subcaminho) = Separar(caminho);
+        var (hive, subcaminho) = CaminhoRegistro.Separar(caminho);
         if (hive is null)
         {
             return padrao;
@@ -49,23 +49,5 @@ public sealed class RepositorioRegistroWindows : IRepositorioRegistro
             _log.LogDebug(ex, "Chave de registro ilegível: {Chave}", caminho);
             return padrao;
         }
-    }
-
-    private static (RegistryHive? Hive, string Subcaminho) Separar(string caminho)
-    {
-        var posicao = caminho.IndexOf('\\');
-        var sigla = posicao < 0 ? caminho : caminho[..posicao];
-        var resto = posicao < 0 ? string.Empty : caminho[(posicao + 1)..];
-
-        RegistryHive? hive = sigla.ToUpperInvariant() switch
-        {
-            "HKLM" => RegistryHive.LocalMachine,
-            "HKCU" => RegistryHive.CurrentUser,
-            "HKCR" => RegistryHive.ClassesRoot,
-            "HKU" => RegistryHive.Users,
-            _ => null,
-        };
-
-        return (hive, resto);
     }
 }
