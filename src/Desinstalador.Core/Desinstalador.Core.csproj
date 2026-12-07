@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Core: regras de negócio puras. NÃO pode depender de Windows nem de UI.
+    Por quê: assim a lógica mais importante (classificar o que é seguro remover)
+    é testável em qualquer sistema e não muda quando trocarmos a interface.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <RootNamespace>Desinstalador.Core</RootNamespace>
+  </PropertyGroup>
+
+</Project>

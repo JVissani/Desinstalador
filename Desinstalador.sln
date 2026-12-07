@@ -1,0 +1,55 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{0843FB4D-8547-4427-A5E1-ACBFF38523E8}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Desinstalador.Core", "src\Desinstalador.Core\Desinstalador.Core.csproj", "{D91B1C5B-EC48-47CA-B791-A935CA826402}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Desinstalador.Core.Tests", "tests\Desinstalador.Core.Tests\Desinstalador.Core.Tests.csproj", "{C63DDE4C-EE85-47F9-989B-2DFD4C77A8D7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Desinstalador.Infrastructure.Windows", "src\Desinstalador.Infrastructure.Windows\Desinstalador.Infrastructure.Windows.csproj", "{0342E26B-8C38-4E33-BA73-AA56061B77FD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Desinstalador.Service", "src\Desinstalador.Service\Desinstalador.Service.csproj", "{87DC4124-8E45-4317-A8B0-C2351C7DF502}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Desinstalador.UI", "src\Desinstalador.UI\Desinstalador.UI.csproj", "{1D84C564-B25C-40A2-9D56-B253A88D299B}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{D91B1C5B-EC48-47CA-B791-A935CA826402}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{D91B1C5B-EC48-47CA-B791-A935CA826402}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{D91B1C5B-EC48-47CA-B791-A935CA826402}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{D91B1C5B-EC48-47CA-B791-A935CA826402}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C63DDE4C-EE85-47F9-989B-2DFD4C77A8D7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C63DDE4C-EE85-47F9-989B-2DFD4C77A8D7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C63DDE4C-EE85-47F9-989B-2DFD4C77A8D7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C63DDE4C-EE85-47F9-989B-2DFD4C77A8D7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0342E26B-8C38-4E33-BA73-AA56061B77FD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0342E26B-8C38-4E33-BA73-AA56061B77FD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0342E26B-8C38-4E33-BA73-AA56061B77FD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0342E26B-8C38-4E33-BA73-AA56061B77FD}.Release|Any CPU.Build.0 = Release|Any CPU
+		{87DC4124-8E45-4317-A8B0-C2351C7DF502}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{87DC4124-8E45-4317-A8B0-C2351C7DF502}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{87DC4124-8E45-4317-A8B0-C2351C7DF502}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{87DC4124-8E45-4317-A8B0-C2351C7DF502}.Release|Any CPU.Build.0 = Release|Any CPU
+		{1D84C564-B25C-40A2-9D56-B253A88D299B}.Debug|Any CPU.ActiveCfg = Debug|x64
+		{1D84C564-B25C-40A2-9D56-B253A88D299B}.Debug|Any CPU.Build.0 = Debug|x64
+		{1D84C564-B25C-40A2-9D56-B253A88D299B}.Release|Any CPU.ActiveCfg = Release|x64
+		{1D84C564-B25C-40A2-9D56-B253A88D299B}.Release|Any CPU.Build.0 = Release|x64
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{D91B1C5B-EC48-47CA-B791-A935CA826402} = {0843FB4D-8547-4427-A5E1-ACBFF38523E8}
+		{C63DDE4C-EE85-47F9-989B-2DFD4C77A8D7} = {0843FB4D-8547-4427-A5E1-ACBFF38523E8}
+		{0342E26B-8C38-4E33-BA73-AA56061B77FD} = {0843FB4D-8547-4427-A5E1-ACBFF38523E8}
+		{87DC4124-8E45-4317-A8B0-C2351C7DF502} = {0843FB4D-8547-4427-A5E1-ACBFF38523E8}
+		{1D84C564-B25C-40A2-9D56-B253A88D299B} = {0843FB4D-8547-4427-A5E1-ACBFF38523E8}
+	EndGlobalSection
+EndGlobal

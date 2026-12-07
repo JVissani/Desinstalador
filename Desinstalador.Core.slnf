@@ -1,0 +1,11 @@
+{
+  "solution": {
+    "path": "Desinstalador.sln",
+    "projects": [
+      "src\\Desinstalador.Core\\Desinstalador.Core.csproj",
+      "src\\Desinstalador.Infrastructure.Windows\\Desinstalador.Infrastructure.Windows.csproj",
+      "src\\Desinstalador.Service\\Desinstalador.Service.csproj",
+      "tests\\Desinstalador.Core.Tests\\Desinstalador.Core.Tests.csproj"
+    ]
+  }
+}
