@@ -51,4 +51,14 @@ public sealed partial class ProgramasPage : Page
         var outros = ViewModel.Todos.Where(p => p.Id != programa.Id).ToList();
         Frame.Navigate(pagina, new ParametroFluxo(programa, outros));
     }
+
+    private void Ordem_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        // Só troca o critério; o sentido é do botão "Decrescente". Evita o OrdenarPor, que inverteria o sentido ao reselecionar.
+        if (SeletorOrdem.SelectedItem is ComboBoxItem { Tag: string tag }
+            && Enum.TryParse<CriterioOrdenacao>(tag, out var criterio))
+        {
+            ViewModel.Criterio = criterio;
+        }
+    }
 }

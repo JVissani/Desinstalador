@@ -10,14 +10,23 @@
 
         <TextBlock Grid.Row="0" Text="Programas instalados" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,16" />
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,16">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,16">
             <AutoSuggestBox Grid.Column="0"
                             PlaceholderText="Pesquisar programas…"
                             QueryIcon="Find"
                             Text="{x:Bind ViewModel.Filtro, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-            <Button Grid.Column="1" Content="Atualizar" Command="{x:Bind ViewModel.CarregarCommand}" />
-            <Button Grid.Column="2" x:Name="BotaoDetalhes" Content="Detalhes" IsEnabled="False" Click="Detalhes_Click" />
-            <Button Grid.Column="3" x:Name="BotaoDesinstalar" Content="Desinstalar" Style="{StaticResource AccentButtonStyle}"
+            <!-- Ordenação: o ComboBox escolhe a coluna; o botão inverte o sentido (a lógica está no ViewModel). -->
+            <ComboBox Grid.Column="1" x:Name="SeletorOrdem" PlaceholderText="Ordenar por" SelectedIndex="0" SelectionChanged="Ordem_Changed">
+                <ComboBoxItem Content="Nome" Tag="Nome" />
+                <ComboBoxItem Content="Editora" Tag="Editora" />
+                <ComboBoxItem Content="Versão" Tag="Versao" />
+                <ComboBoxItem Content="Tamanho" Tag="Tamanho" />
+                <ComboBoxItem Content="Data de instalação" Tag="DataInstalacao" />
+            </ComboBox>
+            <ToggleButton Grid.Column="2" Content="Decrescente" IsChecked="{x:Bind ViewModel.Decrescente, Mode=TwoWay}" />
+            <Button Grid.Column="3" Content="Atualizar" Command="{x:Bind ViewModel.CarregarCommand}" />
+            <Button Grid.Column="4" x:Name="BotaoDetalhes" Content="Detalhes" IsEnabled="False" Click="Detalhes_Click" />
+            <Button Grid.Column="5" x:Name="BotaoDesinstalar" Content="Desinstalar" Style="{StaticResource AccentButtonStyle}"
                     IsEnabled="False" Click="Desinstalar_Click" />
         </Grid>
 
