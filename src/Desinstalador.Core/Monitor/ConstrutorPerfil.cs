@@ -32,7 +32,7 @@ public static class ConstrutorPerfil
     /// Remove o que já está coberto por um item "pai": se a pasta C:\Acme foi criada, listar C:\Acme\a.dll também seria
     /// redundante (e o backup/remoção faria o trabalho duas vezes). Vale igual para chaves de registro e seus valores.
     /// </summary>
-    internal static List<ItemPerfil> Compactar(IReadOnlyList<EntradaInstantaneo> adicionados)
+    public static List<ItemPerfil> Compactar(IReadOnlyList<EntradaInstantaneo> adicionados)
     {
         var pastas = adicionados.Where(e => e.Tipo == TipoResiduo.Pasta).Select(e => e.Caminho).ToList();
         var chaves = adicionados.Where(e => e.Tipo == TipoResiduo.ChaveRegistro).Select(e => e.Caminho).ToList();

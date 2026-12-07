@@ -40,7 +40,7 @@ public static class ExtensoesServicos
         servicos.AddSingleton<IRepositorioPerfis>(p => new RepositorioPerfisJson(
             RepositorioPerfisJson.PastaPadrao(), p.GetRequiredService<ILogger<RepositorioPerfisJson>>()));
         servicos.TryAddSingleton(new OpcoesMonitor());
-        servicos.AddSingleton<CapturadorInstantaneo>();
+        servicos.AddSingleton<ICapturadorInstantaneo, CapturadorInstantaneo>();
         servicos.AddSingleton<IVarredorResiduos, VarredorResiduosComposto>();
 
         servicos.TryAddSingleton(new OpcoesDesinstalacao());

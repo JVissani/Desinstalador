@@ -1,3 +1,4 @@
+using Desinstalador.Core.Abstracoes;
 using Desinstalador.Core.Modelos;
 using Desinstalador.Core.Monitor;
 using Desinstalador.Infrastructure.Windows.Registro;
@@ -12,7 +13,7 @@ namespace Desinstalador.Infrastructure.Windows.Monitor;
 /// Falhas isoladas: pasta sem permissão ou chave inacessível são puladas e registradas no log; nunca derrubam a captura.
 /// Links simbólicos/junções não são seguidos (evita laços e sair da área monitorada).
 /// </remarks>
-public sealed class CapturadorInstantaneo
+public sealed class CapturadorInstantaneo : ICapturadorInstantaneo
 {
     private readonly IRepositorioRegistro _registro;
     private readonly OpcoesMonitor _opcoes;

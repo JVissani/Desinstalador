@@ -28,7 +28,13 @@ public sealed partial class MainWindow : Window
     {
         if (args.SelectedItem is NavigationViewItem { Tag: string tag })
         {
-            Conteudo.Navigate(tag == "desfazer" ? typeof(RestauracaoPage) : typeof(ProgramasPage));
+            var pagina = tag switch
+            {
+                "desfazer" => typeof(RestauracaoPage),
+                "monitor" => typeof(MonitorPage),
+                _ => typeof(ProgramasPage),
+            };
+            Conteudo.Navigate(pagina);
         }
     }
 }

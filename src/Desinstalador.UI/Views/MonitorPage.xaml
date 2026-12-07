@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Desinstalador.UI.Views.MonitorPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:Desinstalador.Apresentacao.ViewModels">
+
+    <Grid RowDefinitions="Auto,*" Padding="24,8,24,24" RowSpacing="12">
+
+        <TextBlock Grid.Row="0" Text="Monitor de instalações" Style="{StaticResource TitleTextBlockStyle}" />
+
+        <ScrollViewer Grid.Row="1">
+            <StackPanel Spacing="12">
+
+                <!-- Cada etapa é um painel; o ViewModel mostra um de cada vez. -->
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.MostrarInicio, Mode=OneWay}">
+                    <TextBlock TextWrapping="Wrap"
+                               Text="O monitor tira uma foto do sistema ANTES de você instalar um programa e outra DEPOIS. A diferença mostra exatamente o que o instalador criou, e isso torna a desinstalação futura muito mais precisa." />
+                    <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                               Text="Use-o antes de instalar o programa. Em um programa que já está instalado, ele não tem como saber o que foi criado." />
+                    <Button Content="Começar a monitorar" Command="{x:Bind ViewModel.IniciarCommand}" Style="{StaticResource AccentButtonStyle}" />
+                </StackPanel>
+
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.EstaOcupado, Mode=OneWay}">
+                    <ProgressRing IsActive="True" HorizontalAlignment="Left" />
+                    <TextBlock Text="Examinando o sistema... isso pode levar alguns minutos." />
+                </StackPanel>
+
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.MostrarAguardando, Mode=OneWay}">
+                    <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Title="Foto inicial pronta"
+                             Message="Agora instale o programa normalmente. Pode usar outras telas do app; quando terminar, volte aqui e clique em Finalizar." />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Já instalei, finalizar" Command="{x:Bind ViewModel.FinalizarCommand}" Style="{StaticResource AccentButtonStyle}" />
+                        <Button Content="Cancelar" Command="{x:Bind ViewModel.CancelarCommand}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.MostrarRevisao, Mode=OneWay}">
+                    <InfoBar IsOpen="{x:Bind ViewModel.Incompleto, Mode=OneWay}" IsClosable="False" Severity="Warning"
+                             Title="Foto incompleta" Message="O limite de itens foi atingido; o perfil pode estar faltando coisas." />
+                    <TextBlock Text="{x:Bind ViewModel.Mensagem, Mode=OneWay}" TextWrapping="Wrap" />
+                    <TextBox Header="Nome do programa" PlaceholderText="Ex.: Zeta Editor 3.1"
+                             Text="{x:Bind ViewModel.Nome, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock Text="Itens criados pela instalação (desmarque o que não for do programa):" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <ListView ItemsSource="{x:Bind ViewModel.Itens}" SelectionMode="None" MaxHeight="360">
+                        <ListView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:ItemDetectadoViewModel">
+                                <CheckBox IsChecked="{x:Bind Selecionado, Mode=TwoWay}" Content="{x:Bind Caminho}" />
+                            </DataTemplate>
+                        </ListView.ItemTemplate>
+                    </ListView>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <Button Content="Salvar perfil" Command="{x:Bind ViewModel.SalvarCommand}" Style="{StaticResource AccentButtonStyle}" />
+                        <Button Content="Descartar" Command="{x:Bind ViewModel.CancelarCommand}" />
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.MostrarSalvo, Mode=OneWay}">
+                    <InfoBar IsOpen="True" IsClosable="False" Severity="Success" Title="Perfil salvo"
+                             Message="{x:Bind ViewModel.Mensagem, Mode=OneWay}" />
+                    <Button Content="Monitorar outra instalação" Command="{x:Bind ViewModel.CancelarCommand}" />
+                </StackPanel>
+
+                <StackPanel Spacing="12" Visibility="{x:Bind ViewModel.MostrarFalha, Mode=OneWay}">
+                    <InfoBar IsOpen="True" IsClosable="False" Severity="Error" Title="Algo deu errado"
+                             Message="{x:Bind ViewModel.Mensagem, Mode=OneWay}" />
+                    <Button Content="Tentar de novo" Command="{x:Bind ViewModel.CancelarCommand}" />
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Page>

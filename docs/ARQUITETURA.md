@@ -151,6 +151,21 @@ A interface roda como usuário comum; o `Desinstalador.Service` (SYSTEM) executa
 - **Robustez:** cliente que manda lixo ou fica calado não derruba nem prende o serviço (tempo limite de leitura, máx. de conexões simultâneas); falha do pedido inteiro volta como falha de cada item.
 - **Limitações:** o cliente não verifica que o pipe pertence ao serviço verdadeiro (um programa que ocupasse o nome antes do serviço subir só receberia listas de itens, sem ganhar privilégio); a remoção não exige, no servidor, um backup prévio (a ordem "backup → remoção" é garantida pelo orquestrador no cliente); o instalador do serviço precisa colocar o `.exe` em pasta que usuário comum não altera; **nada disto rodou em Windows real** (ACL, `RunAsClient` e o script `.ps1`), então teste numa máquina virtual.
 
+### 3.6 Monitor de instalações (foto antes/depois)
+
+**Ideia:** em vez de adivinhar por nome o que um programa deixou, observamos o que o instalador **criou**. O usuário liga o monitor *antes* de instalar; ele tira uma foto do sistema, o usuário instala, e uma segunda foto é comparada com a primeira. O resultado vira um **perfil** guardado em JSON, e na desinstalação o varredor devolve esses itens como candidatos de alta confiança.
+
+**Por que foto e não rastreio em tempo real (ETW):** a foto é determinística, só lê o sistema (sem driver e sem administrador para observar) e é testável fora do Windows. O custo é não saber *quem* mexeu; por isso há um filtro de ruído. O rastreio ETW por processo fica como evolução futura.
+
+Passo a passo:
+1. **Foto (`CapturadorInstantaneo`, somente leitura):** percorre `Program Files`, `ProgramData`, `AppData`, menus Iniciar, Área de Trabalho, `System32\Tasks` (tarefas) e as chaves `HKLM\SOFTWARE`, `HKCU\SOFTWARE` e `Services`. Guarda tamanho+data de arquivos e um resumo (hash) do dado dos valores de registro. Não segue links, tem profundidade e limite de itens (foto truncada fica marcada) e isola falhas por pasta/chave.
+2. **Comparação (`ComparadorInstantaneos`, função pura):** separa *adicionados*, *alterados* e *removidos*; a chave é (tipo, caminho) sem diferenciar maiúsculas de minúsculas. O `FiltroRuido` descarta `Temp`, `Prefetch`, `WinSxS`, logs, caches, histórico do Explorer etc. Na dúvida, descarta.
+3. **Perfil (`ConstrutorPerfil`):** entram **só os adicionados** (alterados já existiam e podem ser do Windows ou de outro programa). Itens dentro de uma pasta/chave nova não são repetidos. A chave `...\Uninstall\<Id>` nova liga o perfil ao programa (`ProgramaId`).
+4. **Uso (`VarredorPerfilMonitor`):** devolve os itens do perfil que **ainda existem**, marcados como `ConfirmadoPeloMonitor`. O classificador os trata como *Seguro*, **mas área protegida continua protegida** e a proteção dupla da remoção segue valendo.
+5. **Tela:** *Monitor de instalações* (Começar → instalar → Finalizar → revisar/desmarcar e nomear → Salvar). O ViewModel é singleton porque a foto "antes" mora nele enquanto o usuário navega.
+
+Limitações: não ajuda em programas já instalados; a foto "antes" fica só em memória (fechar o app durante a instalação reinicia o monitor); mudanças feitas por outros programas no intervalo podem entrar na lista, por isso a revisão manual; áreas fora das monitoradas não são vistas. O código do capturador nunca rodou num Windows real.
+
 ## 4. Como o programa funciona depois de pronto
 
 - **Instalação:** um `Setup.exe` (Inno Setup ou WiX) copia os arquivos, cria atalhos (Menu Iniciar/Área de Trabalho) e registra o programa em `Uninstall` — ele aparece na própria lista.
@@ -167,7 +182,7 @@ A interface roda como usuário comum; o `Desinstalador.Service` (SYSTEM) executa
 5. ✅ Backup/restauração e removedor de restos (arquivos, pastas, atalhos, chaves e valores do registro) — ver seção 3.3. ✅ Serviços e tarefas agendadas (seção 3.4).
 6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ✅ Progresso item a item na limpeza (seção 3.3). ✅ Tela de detalhes do programa (todos os dados registrados, avisos de componente do sistema/sem desinstalador/Store, abrir pasta). ⬜ Falta: ordenação/colunas na lista.
 7. ✅ Serviço elevado por named pipe (seção 3.5).
-8. ⬜ Monitor de instalações em tempo real (ETW, sem driver).
+8. ✅ Monitor de instalações por foto antes/depois (seção 3.6). ⬜ Rastreio em tempo real (ETW) como evolução.
 9. ⬜ Gerenciador de inicialização, extensões de navegador, exclusão segura, instalador `Setup.exe`.
 
 ## 6. Política de sala limpa

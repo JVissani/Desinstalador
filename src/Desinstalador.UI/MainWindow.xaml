@@ -23,6 +23,7 @@
             <NavigationView.MenuItems>
                 <NavigationViewItem Content="Programas" Tag="programas" Icon="AllApps" />
                 <NavigationViewItem Content="Desfazer" Tag="desfazer" Icon="Undo" />
+                <NavigationViewItem Content="Monitor de instalações" Tag="monitor" Icon="View" />
             </NavigationView.MenuItems>
 
             <Frame x:Name="Conteudo" />
