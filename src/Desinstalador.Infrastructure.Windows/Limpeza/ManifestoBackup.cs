@@ -29,6 +29,9 @@ public sealed class EntradaBackup
     /// <summary>Se o item existia no momento do backup. Se não, não há o que restaurar.</summary>
     public bool Existia { get; set; }
 
+    /// <summary>Só para tarefas agendadas: o item era uma PASTA de tarefas (cada arquivo salvo é uma tarefa dentro dela).</summary>
+    public bool EhPastaDeTarefas { get; set; }
+
     /// <summary>Arquivos copiados (para Arquivo, Atalho e Pasta).</summary>
     public List<ArquivoSalvo> Arquivos { get; set; } = new();
 

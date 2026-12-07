@@ -114,11 +114,23 @@ O executor nunca lança exceção por falha do desinstalador: devolve `Resultado
 4. **Restauração:** confere o SHA-256 de cada cópia **antes** de devolvê-la (cópia adulterada/corrompida não volta ao sistema); uma entrada com problema não impede as outras; o resultado lista cada falha.
 
 **Limitações conhecidas (a tratar):**
-- Serviços e tarefas agendadas **ainda não** são removidos nem salvos: exigem o gerenciador de serviços (parar e excluir) e o agendador de tarefas. Aparecem como "ainda não é suportada".
+- Serviços e tarefas: ver a subseção abaixo (3.4). Sem o `IGerenciadorSistema` configurado, continuam aparecendo como "ainda não é suportada".
+- Cada `sc.exe`/`schtasks.exe` roda com pedido de administrador (`runas`); sem o `Service` elevado, o Windows pode mostrar **um aviso do UAC por comando**. O `Service` elevado (roteiro) resolve isso.
 - Arquivos em uso (travados) não são removidos: a falha informa o motivo. (Agendar a remoção para o próximo boot fica para depois.)
 - Permissões (ACL), proprietário e fluxos alternativos NTFS **não** são preservados no backup/restauração.
 - A pasta de backups (padrão `%ProgramData%\Desinstalador\Backups`) herda as permissões do ProgramData e pode conter dados de usuários; restringir o acesso a administradores está no roteiro.
 - A listagem de backups existe (`IServicoBackup.ListarAsync`, usada na tela "Desfazer"); a expiração automática de backups antigos ainda não.
+
+### 3.4 Serviços e tarefas agendadas
+
+Usam as ferramentas oficiais do Windows (`sc.exe` e `schtasks.exe`, chamadas pelo caminho completo em System32, nunca pelo PATH) através de `IGerenciadorSistema`, que os testes substituem por um falso.
+
+- **Serviço — backup:** exportação completa da chave `HKLM\SYSTEM\CurrentControlSet\Services\<nome>` (ImagePath, Start, dependências, parâmetros). **Restauração:** recria a chave; o Windows só relê serviços na inicialização, então **é preciso reiniciar** para o serviço voltar (o log avisa).
+- **Serviço — remoção:** `sc stop` (resultado só informativo) e `sc delete`. Aceita como sucesso: serviço inexistente (1060) e "marcado para exclusão" (1072, some no reinício). A decisão de remover usa o que está **no registro**, não só o nome: recusa **drivers** (tipos 1, 2 e 8), serviços do **svchost.exe** e executáveis em área protegida. Nome com `\ / " : * ? < > |`, controle ou começando com `-` é recusado.
+- **Tarefa — backup:** cópia do XML da tarefa em `System32\Tasks` (com SHA-256); se o item é uma **pasta** de tarefas, cada XML dentro dela. O caminho é resolvido e conferido para **nunca sair** da pasta de tarefas. **Restauração:** `schtasks /Create /XML`, só depois de conferir o SHA-256 do XML.
+- **Tarefa — remoção:** `schtasks /Delete` por tarefa (pasta = uma a uma; falhas individuais são listadas). `\Microsoft\Windows\...` e `..`/curingas/aspas são recusados. Pasta de tarefas vazia pode permanecer (inofensiva).
+- **Regra comum:** o removedor só aceita o que o backup soube salvar (mesmo `ValidadorSistema`); item recusado vira falha isolada e **não** bloqueia os demais nem o backup.
+- **Ainda não testado no Windows real:** a chamada real a `sc.exe`/`schtasks.exe` e a restauração real de tarefas. Teste numa máquina virtual.
 
 ## 4. Como o programa funciona depois de pronto
 
@@ -133,7 +145,7 @@ O executor nunca lança exceção por falha do desinstalador: devolve `Resultado
 2. ✅ Provedor de programas via registro (Win32/MSI, 64/32 bits, usuário) — falta cobrir apps da Store (`PackageManager`).
 3. ✅ Varredor de restos (somente leitura): pastas, atalhos, registro (inclui inicialização automática), serviços e tarefas agendadas — ver seção 3.1.
 4. ✅ Executor do desinstalador oficial (`UninstallString`, `msiexec`, silencioso, forçado) — ver seção 3.2.
-5. ✅ Backup/restauração e removedor de restos (arquivos, pastas, atalhos, chaves e valores do registro) — ver seção 3.3. ⬜ Faltam serviços e tarefas agendadas.
+5. ✅ Backup/restauração e removedor de restos (arquivos, pastas, atalhos, chaves e valores do registro) — ver seção 3.3. ✅ Serviços e tarefas agendadas (seção 3.4).
 6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ⬜ Faltam: progresso item a item, detalhes do programa, ordenação/colunas.
 7. ⬜ Monitor de instalações em tempo real (ETW, sem driver).
 8. ⬜ Gerenciador de inicialização, extensões de navegador, exclusão segura, instalador `Setup.exe`.

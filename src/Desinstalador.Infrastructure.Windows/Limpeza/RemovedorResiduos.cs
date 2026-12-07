@@ -24,16 +24,27 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
     private readonly IRegistroEscrita _registro;
     private readonly ProtecaoCaminhos _protecao;
     private readonly ILogger<RemovedorResiduos> _log;
+    private readonly IGerenciadorSistema? _sistema;
+    private readonly OpcoesSistema _opcoesSistema;
 
-    public RemovedorResiduos(IRegistroEscrita registro, ProtecaoCaminhos protecao, ILogger<RemovedorResiduos> log)
+    /// <param name="sistema">Sem ele, serviços e tarefas NÃO são suportados (e o orquestrador os recusa antes do backup).</param>
+    public RemovedorResiduos(
+        IRegistroEscrita registro,
+        ProtecaoCaminhos protecao,
+        ILogger<RemovedorResiduos> log,
+        IGerenciadorSistema? sistema = null,
+        OpcoesSistema? opcoesSistema = null)
     {
+        _sistema = sistema;
+        _opcoesSistema = opcoesSistema ?? new OpcoesSistema();
         _registro = registro;
         _protecao = protecao;
         _log = log;
     }
 
     public bool Suporta(TipoResiduo tipo)
-        => tipo is TipoResiduo.Arquivo or TipoResiduo.Pasta or TipoResiduo.Atalho or TipoResiduo.ChaveRegistro or TipoResiduo.ValorRegistro;
+        => tipo is TipoResiduo.Arquivo or TipoResiduo.Pasta or TipoResiduo.Atalho or TipoResiduo.ChaveRegistro or TipoResiduo.ValorRegistro
+           || (_sistema is not null && tipo is TipoResiduo.Servico or TipoResiduo.TarefaAgendada);
 
     public Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
     {
@@ -86,6 +97,17 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
             return $"Remoção de '{item.Tipo}' ainda não é suportada.";
         }
 
+        // Serviço e tarefa não têm caminho de arquivo (são um nome de serviço / "\Pasta\Tarefa"): têm regras próprias.
+        if (item.Tipo == TipoResiduo.Servico)
+        {
+            return ValidarServico(item.Caminho);
+        }
+
+        if (item.Tipo == TipoResiduo.TarefaAgendada)
+        {
+            return ValidarTarefa(item.Caminho);
+        }
+
         if (_protecao.EhProtegido(item.Caminho))
         {
             // Mesmo com nível "Seguro", o caminho é conferido de novo: o objeto pode ter sido forjado ou adulterado.
@@ -95,10 +117,50 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
         return null;
     }
 
+    private string? ValidarServico(string nome)
+    {
+        if (!ValidadorSistema.NomeServicoValido(nome))
+        {
+            return "Nome de serviço inválido.";
+        }
+
+        // Decidimos pelo que está NO REGISTRO (tipo e executável), não pelo nome informado.
+        var valores = _registro.LerValores($@"{_opcoesSistema.ChaveServicos}\{nome}");
+        long? tipo = valores.FirstOrDefault(v => v.Nome.Equals("Type", StringComparison.OrdinalIgnoreCase))?.Numero;
+        var imagePath = valores.FirstOrDefault(v => v.Nome.Equals("ImagePath", StringComparison.OrdinalIgnoreCase))?.Texto;
+
+        return ValidadorSistema.MotivoRecusaServico(tipo, imagePath, _protecao);
+    }
+
+    private string? ValidarTarefa(string caminho)
+    {
+        if (!ValidadorSistema.CaminhoTarefaValido(caminho))
+        {
+            return "Caminho de tarefa inválido.";
+        }
+
+        if (ValidadorSistema.TarefaDoSistema(caminho))
+        {
+            return "Tarefa interna do Windows (\\Microsoft\\Windows); não é removida.";
+        }
+
+        return ServicoBackup.ResolverTarefaLocal(caminho, _opcoesSistema) is null
+            ? "O caminho da tarefa sai da pasta de tarefas do sistema."
+            : null;
+    }
+
     private void RemoverItem(ItemResidual item)
     {
         switch (item.Tipo)
         {
+            case TipoResiduo.Servico:
+                RemoverServico(item.Caminho);
+                break;
+
+            case TipoResiduo.TarefaAgendada:
+                RemoverTarefa(item.Caminho);
+                break;
+
             case TipoResiduo.Pasta:
                 RemoverPasta(item.Caminho);
                 break;
@@ -122,6 +184,59 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
 
                 _registro.ExcluirValor(chave, nome);
                 break;
+        }
+    }
+
+    private void RemoverServico(string nome)
+    {
+        // Idempotente e sem chamar o sistema à toa: se a chave já não existe, não há o que excluir.
+        if (!_registro.Existe($@"{_opcoesSistema.ChaveServicos}\{nome}"))
+        {
+            return;
+        }
+
+        // Já estamos numa thread de trabalho (Task.Run em RemoverAsync); bloquear aqui não trava a interface.
+        _sistema!.ExcluirServicoAsync(nome).GetAwaiter().GetResult();
+    }
+
+    private void RemoverTarefa(string caminho)
+    {
+        var local = ServicoBackup.ResolverTarefaLocal(caminho, _opcoesSistema)!;
+
+        if (File.Exists(local))
+        {
+            _sistema!.ExcluirTarefaAsync(caminho).GetAwaiter().GetResult();
+            return;
+        }
+
+        if (!Directory.Exists(local))
+        {
+            return; // já não existe
+        }
+
+        // Pasta de tarefas: o agendador exclui tarefa por tarefa. Tentamos todas e reportamos as que falharam.
+        var erros = new List<string>();
+        foreach (var arquivo in new DirectoryInfo(local).EnumerateFiles("*", SearchOption.AllDirectories))
+        {
+            if (arquivo.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                continue;
+            }
+
+            var nome = caminho + "\\" + Path.GetRelativePath(local, arquivo.FullName).Replace(Path.DirectorySeparatorChar, '\\');
+            try
+            {
+                _sistema!.ExcluirTarefaAsync(nome).GetAwaiter().GetResult();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                erros.Add($"{nome}: {ex.Message}");
+            }
+        }
+
+        if (erros.Count > 0)
+        {
+            throw new IOException("Algumas tarefas não puderam ser excluídas: " + string.Join("; ", erros));
         }
     }
 

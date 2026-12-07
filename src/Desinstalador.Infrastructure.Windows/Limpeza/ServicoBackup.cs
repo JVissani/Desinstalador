@@ -34,9 +34,22 @@ public sealed class ServicoBackup : IServicoBackup
     private readonly OpcoesBackup _opcoes;
     private readonly IRegistroEscrita _registro;
     private readonly ILogger<ServicoBackup> _log;
+    private readonly IGerenciadorSistema? _sistema;
+    private readonly OpcoesSistema _opcoesSistema;
 
-    public ServicoBackup(OpcoesBackup opcoes, IRegistroEscrita registro, ILogger<ServicoBackup> log)
+    /// <param name="sistema">
+    /// Necessário só para RESTAURAR tarefas agendadas (recriá-las via schtasks). Sem ele, o backup de tarefas
+    /// não é oferecido — melhor recusar do que salvar algo que não saberíamos devolver.
+    /// </param>
+    public ServicoBackup(
+        OpcoesBackup opcoes,
+        IRegistroEscrita registro,
+        ILogger<ServicoBackup> log,
+        IGerenciadorSistema? sistema = null,
+        OpcoesSistema? opcoesSistema = null)
     {
+        _sistema = sistema;
+        _opcoesSistema = opcoesSistema ?? new OpcoesSistema();
         _opcoes = opcoes;
         _registro = registro;
         _log = log;
@@ -196,11 +209,93 @@ public sealed class ServicoBackup : IServicoBackup
 
                 break;
 
+            case TipoResiduo.Servico:
+                SalvarServico(item, entrada);
+                break;
+
+            case TipoResiduo.TarefaAgendada:
+                if (_sistema is null)
+                {
+                    throw new NotSupportedException("Backup de tarefas agendadas exige o gerenciador do sistema (não configurado).");
+                }
+
+                SalvarTarefa(item, entrada, dados, ref bytesTotal);
+                break;
+
             default:
                 throw new NotSupportedException($"Backup de '{item.Tipo}' ainda não é suportado.");
         }
 
         return entrada;
+    }
+
+    /// <summary>
+    /// Serviço = toda a chave dele em HKLM\SYSTEM\...\Services (ImagePath, Start, dependências, parâmetros...).
+    /// É isso que o Windows lê para recriar o serviço; por isso o backup é a exportação completa da chave.
+    /// Nome inválido NÃO é erro de backup: não salvamos nada e o removedor recusa o mesmo nome (mesma regra).
+    /// </summary>
+    private void SalvarServico(ItemResidual item, EntradaBackup entrada)
+    {
+        if (!ValidadorSistema.NomeServicoValido(item.Caminho))
+        {
+            return;
+        }
+
+        var chave = $@"{_opcoesSistema.ChaveServicos}\{item.Caminho}";
+        if (_registro.Existe(chave))
+        {
+            entrada.Existia = true;
+            var contador = 0;
+            entrada.Chave = ExportarChave(chave, item.Caminho, nivel: 0, ref contador);
+        }
+    }
+
+    /// <summary>
+    /// Tarefa = o XML dela (pasta "System32\Tasks"). Se o item for uma PASTA de tarefas, salvamos cada XML dentro dela.
+    /// O caminho é resolvido e conferido para nunca sair da pasta de tarefas (defesa contra "..").
+    /// </summary>
+    private void SalvarTarefa(ItemResidual item, EntradaBackup entrada, string dados, ref long bytesTotal)
+    {
+        var local = ResolverTarefaLocal(item.Caminho, _opcoesSistema);
+        if (local is null)
+        {
+            return;
+        }
+
+        if (File.Exists(local))
+        {
+            entrada.Existia = true;
+            var nome = Path.GetFileName(local);
+            entrada.Arquivos.Add(CopiarArquivo(local, Path.Combine(dados, nome), nome, ref bytesTotal));
+        }
+        else if (Directory.Exists(local))
+        {
+            entrada.Existia = true;
+            entrada.EhPastaDeTarefas = true;
+
+            var arquivos = new List<(FileInfo, string)>();
+            ColetarArvore(new DirectoryInfo(local), string.Empty, arquivos, new List<string>());
+            foreach (var (arquivo, relativo) in arquivos)
+            {
+                entrada.Arquivos.Add(CopiarArquivo(arquivo.FullName, Path.Combine(dados, relativo.Replace('/', Path.DirectorySeparatorChar)), relativo, ref bytesTotal));
+            }
+        }
+    }
+
+    /// <summary>Caminho local do XML/pasta da tarefa, ou null se o caminho é inválido, do sistema ou escapa da pasta de tarefas.</summary>
+    internal static string? ResolverTarefaLocal(string caminhoTarefa, OpcoesSistema? opcoes = null)
+    {
+        var pasta = (opcoes ?? new OpcoesSistema()).PastaTarefas;
+        if (pasta is null || !ValidadorSistema.CaminhoTarefaValido(caminhoTarefa))
+        {
+            return null;
+        }
+
+        var raiz = Path.GetFullPath(pasta);
+        var local = Path.GetFullPath(Path.Combine(raiz, caminhoTarefa.TrimStart('\\').Replace('\\', Path.DirectorySeparatorChar)));
+        return local.StartsWith(raiz.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)
+            ? local
+            : null;
     }
 
     private void SalvarPasta(string origem, string destino, EntradaBackup entrada, ref long bytesTotal)
@@ -381,8 +476,52 @@ public sealed class ServicoBackup : IServicoBackup
                 _registro.DefinirValor(chave, entrada.Valor ?? throw new InvalidDataException("Backup sem o valor de registro."));
                 break;
 
+            case TipoResiduo.Servico:
+                if (!ValidadorSistema.NomeServicoValido(entrada.CaminhoOriginal))
+                {
+                    throw new InvalidDataException("Nome de serviço inválido no backup.");
+                }
+
+                RestaurarChave($@"{_opcoesSistema.ChaveServicos}\{entrada.CaminhoOriginal}", entrada.Chave ?? throw new InvalidDataException("Backup sem dados do serviço."));
+
+                // O Gerenciador de Serviços só relê o registro na inicialização; sem isso o serviço volta "no papel", mas não aparece ainda.
+                _log.LogWarning("Serviço '{Servico}' restaurado no registro; reinicie o Windows para ele voltar a existir.", entrada.CaminhoOriginal);
+                break;
+
+            case TipoResiduo.TarefaAgendada:
+                RestaurarTarefas(entrada, dados);
+                break;
+
             default:
                 throw new NotSupportedException($"Restauração de '{entrada.Tipo}' não é suportada.");
+        }
+    }
+
+    private void RestaurarTarefas(EntradaBackup entrada, string dados)
+    {
+        var sistema = _sistema ?? throw new NotSupportedException("Restauração de tarefas exige o gerenciador do sistema (não configurado).");
+
+        foreach (var arquivo in entrada.Arquivos)
+        {
+            var relativo = arquivo.Relativo.Replace('/', Path.DirectorySeparatorChar);
+            var copia = Path.Combine(dados, relativo);
+            var nomeTarefa = entrada.EhPastaDeTarefas
+                ? entrada.CaminhoOriginal + "\\" + arquivo.Relativo.Replace('/', '\\')
+                : entrada.CaminhoOriginal;
+
+            if (!ValidadorSistema.CaminhoTarefaValido(nomeTarefa))
+            {
+                throw new InvalidDataException($"Nome de tarefa inválido no backup: '{nomeTarefa}'.");
+            }
+
+            // Mesmo cuidado dos arquivos: só recria a tarefa se o XML guardado continua idêntico ao original.
+            if (!File.Exists(copia) || !string.Equals(Hash(copia), arquivo.Sha256, StringComparison.OrdinalIgnoreCase))
+            {
+                throw new InvalidDataException($"O XML da tarefa '{nomeTarefa}' está ausente ou corrompido no backup; não foi restaurado.");
+            }
+
+            // Já estamos numa thread de trabalho (Task.Run em RestaurarAsync); bloquear aqui não trava a interface.
+            sistema.CriarTarefaDeXmlAsync(nomeTarefa, copia).GetAwaiter().GetResult();
         }
     }
 

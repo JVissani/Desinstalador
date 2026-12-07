@@ -175,7 +175,7 @@ public class ServicoBackupTests : IDisposable
         var servico = Criar();
 
         var erro = await Assert.ThrowsAsync<FalhaBackupException>(
-            () => servico.CriarAsync("teste", new[] { Item(TipoResiduo.Pasta, bom), Item(TipoResiduo.Servico, "FooSvc") }));
+            () => servico.CriarAsync("teste", new[] { Item(TipoResiduo.Pasta, bom), Item(TipoResiduo.TarefaAgendada, "FooSvc") }));
 
         Assert.Contains("FooSvc", erro.Message);
         Assert.Empty(Directory.GetDirectories(_backups.Caminho));
