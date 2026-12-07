@@ -46,6 +46,7 @@ public static class ExtensoesServicos
         servicos.AddSingleton(p => new ProtecaoCaminhos(p.GetRequiredService<OpcoesClassificacao>()));
         servicos.TryAddSingleton(new OpcoesSistema());
         servicos.AddSingleton<IGerenciadorSistema, GerenciadorSistemaWindows>();
+        servicos.AddSingleton<IAgendadorRemocaoNoReinicio, AgendadorRemocaoWindows>();
         servicos.AddSingleton<IServicoBackup, ServicoBackup>();
         servicos.AddSingleton<IRemovedorResiduos, RemovedorResiduos>();
         servicos.AddSingleton<ServicoLimpezaResiduos>();

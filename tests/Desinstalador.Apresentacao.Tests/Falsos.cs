@@ -115,16 +115,27 @@ internal sealed class RemovedorFalso : IRemovedorResiduos
     /// <summary>Caminhos que "falham" ao remover (para simular arquivo em uso).</summary>
     public HashSet<string> FalharEm { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Caminhos "em uso" que o sistema agenda para apagar no próximo reinício.</summary>
+    public HashSet<string> AgendarEm { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public bool Suporta(TipoResiduo tipo) => true;
 
     public Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
         var falhas = new List<FalhaRemocao>();
         var i = 0;
+        var agendados = 0;
         foreach (var item in itens)
         {
             i++;
             progresso?.Report(new ProgressoItem(FaseLimpeza.Remocao, i, itens.Count, item.Tipo, item.Caminho, EstadoItem.Iniciado));
+
+            if (AgendarEm.Contains(item.Caminho))
+            {
+                agendados++;
+                progresso?.Report(new ProgressoItem(FaseLimpeza.Remocao, i, itens.Count, item.Tipo, item.Caminho, EstadoItem.AgendadoNoReinicio));
+                continue;
+            }
 
             if (FalharEm.Contains(item.Caminho))
             {
@@ -137,6 +148,6 @@ internal sealed class RemovedorFalso : IRemovedorResiduos
             progresso?.Report(new ProgressoItem(FaseLimpeza.Remocao, i, itens.Count, item.Tipo, item.Caminho, EstadoItem.Concluido));
         }
 
-        return Task.FromResult(new ResultadoRemocao(itens.Count - falhas.Count, falhas));
+        return Task.FromResult(new ResultadoRemocao(itens.Count - falhas.Count - agendados, falhas, agendados));
     }
 }

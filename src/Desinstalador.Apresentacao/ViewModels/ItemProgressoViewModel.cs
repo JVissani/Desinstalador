@@ -34,6 +34,10 @@ public sealed partial class ItemProgressoViewModel : ObservableObject
     [ObservableProperty]
     private bool _emAndamento;
 
+    /// <summary>O arquivo estava em uso: o Windows o apagará no próximo reinício.</summary>
+    [ObservableProperty]
+    private bool _agendado;
+
     public bool Corresponde(ProgressoItem progresso)
         => progresso.Tipo == Item.Tipo && string.Equals(progresso.Caminho, Item.Caminho, StringComparison.OrdinalIgnoreCase);
 
@@ -60,6 +64,10 @@ public sealed partial class ItemProgressoViewModel : ObservableObject
             case (FaseLimpeza.Remocao, EstadoItem.Concluido):
                 Situacao = "Removido";
                 Removido = true;
+                break;
+            case (FaseLimpeza.Remocao, EstadoItem.AgendadoNoReinicio):
+                Situacao = "Em uso: será removido ao reiniciar";
+                Agendado = true;
                 break;
             default:
                 Situacao = "Não removido";

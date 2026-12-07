@@ -85,7 +85,7 @@ public sealed class ServicoLimpezaResiduos
 
         return new ResultadoLimpeza(
             ponto,
-            new ResultadoRemocao(remocao.Removidos, remocao.Falhas.Concat(recusados).ToList()));
+            new ResultadoRemocao(remocao.Removidos, remocao.Falhas.Concat(recusados).ToList(), remocao.AgendadosNoReinicio));
     }
 
     /// <summary>Item recusado antes de tudo: a tela precisa saber (senão ele ficaria "pendente" para sempre).</summary>

@@ -19,22 +19,26 @@ namespace Desinstalador.Infrastructure.Windows.Limpeza;
 /// Itens que já não existem contam como removidos (a operação é idempotente).
 /// Serviços e tarefas agendadas ainda NÃO são suportados (exigem o gerenciador de serviços e o agendador de tarefas).
 /// </remarks>
-public sealed class RemovedorResiduos : IRemovedorResiduos
+public class RemovedorResiduos : IRemovedorResiduos
 {
     private readonly IRegistroEscrita _registro;
     private readonly ProtecaoCaminhos _protecao;
     private readonly ILogger<RemovedorResiduos> _log;
     private readonly IGerenciadorSistema? _sistema;
     private readonly OpcoesSistema _opcoesSistema;
+    private readonly IAgendadorRemocaoNoReinicio? _agendador;
 
+    /// <param name="agendador">Para arquivos em uso: agenda a remoção para o próximo reinício. Sem ele, arquivo em uso é só uma falha.</param>
     /// <param name="sistema">Sem ele, serviços e tarefas NÃO são suportados (e o orquestrador os recusa antes do backup).</param>
     public RemovedorResiduos(
         IRegistroEscrita registro,
         ProtecaoCaminhos protecao,
         ILogger<RemovedorResiduos> log,
         IGerenciadorSistema? sistema = null,
-        OpcoesSistema? opcoesSistema = null)
+        OpcoesSistema? opcoesSistema = null,
+        IAgendadorRemocaoNoReinicio? agendador = null)
     {
+        _agendador = agendador;
         _sistema = sistema;
         _opcoesSistema = opcoesSistema ?? new OpcoesSistema();
         _registro = registro;
@@ -55,6 +59,7 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
     private ResultadoRemocao Remover(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento, IProgress<ProgressoItem>? progresso)
     {
         var removidos = 0;
+        var agendados = 0;
         var indice = 0;
         var falhas = new List<FalhaRemocao>();
 
@@ -78,10 +83,18 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
 
             try
             {
-                RemoverItem(item);
-                removidos++;
-                _log.LogInformation("Removido: {Caminho} ({Tipo})", item.Caminho, item.Tipo);
-                Informar(item, EstadoItem.Concluido);
+                if (RemoverItem(item) == SituacaoRemocao.AgendadoNoReinicio)
+                {
+                    agendados++;
+                    _log.LogWarning("Em uso: {Caminho} ({Tipo}) será removido no próximo reinício.", item.Caminho, item.Tipo);
+                    Informar(item, EstadoItem.AgendadoNoReinicio);
+                }
+                else
+                {
+                    removidos++;
+                    _log.LogInformation("Removido: {Caminho} ({Tipo})", item.Caminho, item.Tipo);
+                    Informar(item, EstadoItem.Concluido);
+                }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -92,7 +105,7 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
             }
         }
 
-        return new ResultadoRemocao(removidos, falhas);
+        return new ResultadoRemocao(removidos, falhas, agendados);
     }
 
     private string? Validar(ItemResidual item)
@@ -159,7 +172,7 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
             : null;
     }
 
-    private void RemoverItem(ItemResidual item)
+    private SituacaoRemocao RemoverItem(ItemResidual item)
     {
         switch (item.Tipo)
         {
@@ -172,13 +185,11 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
                 break;
 
             case TipoResiduo.Pasta:
-                RemoverPasta(item.Caminho);
-                break;
+                return RemoverPasta(item.Caminho);
 
             case TipoResiduo.Arquivo:
             case TipoResiduo.Atalho:
-                RemoverArquivo(item.Caminho);
-                break;
+                return RemoverArquivo(item.Caminho);
 
             case TipoResiduo.ChaveRegistro:
                 // ExcluirChaveComSubchaves não falha se a chave não existir (idempotente).
@@ -195,6 +206,8 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
                 _registro.ExcluirValor(chave, nome);
                 break;
         }
+
+        return SituacaoRemocao.Removido;
     }
 
     private void RemoverServico(string nome)
@@ -250,7 +263,46 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
         }
     }
 
-    private static void RemoverArquivo(string caminho)
+    private enum SituacaoRemocao
+    {
+        Removido,
+        AgendadoNoReinicio,
+    }
+
+    /// <summary>Apaga UM arquivo. Separado e sobrescrevível para os testes simularem arquivo em uso.</summary>
+    internal virtual void ApagarArquivo(string caminho)
+    {
+        // Arquivos somente leitura não podem ser apagados no Windows até o atributo ser removido.
+        File.SetAttributes(caminho, FileAttributes.Normal);
+        File.Delete(caminho);
+    }
+
+    /// <summary>
+    /// Falhas típicas de "em uso": violação de compartilhamento (códigos 32/33) e acesso negado (programa em execução
+    /// não pode ser apagado — o Windows responde "acesso negado", não "em uso").
+    /// </summary>
+    private static bool PareceEmUso(Exception ex)
+        => ex is UnauthorizedAccessException || (ex is IOException io && ((io.HResult & 0xFFFF) is 32 or 33));
+
+    /// <summary>Agenda a remoção para o reinício; se não der (sem agendador, sem administrador), a falha original continua valendo.</summary>
+    private void AgendarOuFalhar(string caminho, Exception falhaOriginal)
+    {
+        if (_agendador is null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(falhaOriginal).Throw();
+        }
+
+        try
+        {
+            _agendador!.Agendar(caminho);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new IOException($"O item está em uso e não foi possível agendar a remoção para o reinício ({ex.Message}).", falhaOriginal);
+        }
+    }
+
+    private SituacaoRemocao RemoverArquivo(string caminho)
     {
         if (Directory.Exists(caminho))
         {
@@ -259,15 +311,22 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
 
         if (!File.Exists(caminho))
         {
-            return; // já não existe
+            return SituacaoRemocao.Removido; // já não existe
         }
 
-        // Arquivos somente leitura não podem ser apagados no Windows até o atributo ser removido.
-        File.SetAttributes(caminho, FileAttributes.Normal);
-        File.Delete(caminho);
+        try
+        {
+            ApagarArquivo(caminho);
+            return SituacaoRemocao.Removido;
+        }
+        catch (Exception ex) when (PareceEmUso(ex))
+        {
+            AgendarOuFalhar(caminho, ex);
+            return SituacaoRemocao.AgendadoNoReinicio;
+        }
     }
 
-    private static void RemoverPasta(string caminho)
+    private SituacaoRemocao RemoverPasta(string caminho)
     {
         if (File.Exists(caminho))
         {
@@ -276,7 +335,7 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
 
         if (!Directory.Exists(caminho))
         {
-            return; // já não existe
+            return SituacaoRemocao.Removido; // já não existe
         }
 
         var info = new DirectoryInfo(caminho);
@@ -285,18 +344,77 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
         if (info.Attributes.HasFlag(FileAttributes.ReparsePoint))
         {
             info.Delete(recursive: false);
-            return;
+            return SituacaoRemocao.Removido;
+        }
+
+        // Caminho rápido: apaga tudo de uma vez. Se algo estiver em uso, cai na remoção arquivo a arquivo (abaixo).
+        try
+        {
+            ApagarPastaDeUmaVez(info);
+            return SituacaoRemocao.Removido;
+        }
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
+        {
+            LimparAtributosSomenteLeitura(info);
+        }
+
+        // Remoção arquivo a arquivo: o que der, apaga agora; o que estiver em uso, agenda. Pastas que não esvaziaram
+        // são agendadas DEPOIS dos arquivos (o Windows executa na ordem; pasta só some se já estiver vazia).
+        var agendouAlgo = false;
+        ApagarArvore(info, ref agendouAlgo);
+        return agendouAlgo ? SituacaoRemocao.AgendadoNoReinicio : SituacaoRemocao.Removido;
+    }
+
+    /// <summary>Apaga a pasta inteira de uma vez. Separado para os testes poderem simular "algo dentro está em uso".</summary>
+    internal virtual void ApagarPastaDeUmaVez(DirectoryInfo pasta) => pasta.Delete(recursive: true);
+
+    private void ApagarArvore(DirectoryInfo pasta, ref bool agendouAlgo)
+    {
+        foreach (var arquivo in pasta.EnumerateFiles())
+        {
+            try
+            {
+                if (arquivo.Attributes.HasFlag(FileAttributes.ReparsePoint))
+                {
+                    arquivo.Delete();   // link de arquivo: remove só o link
+                }
+                else
+                {
+                    ApagarArquivo(arquivo.FullName);
+                }
+            }
+            catch (Exception ex) when (PareceEmUso(ex))
+            {
+                AgendarOuFalhar(arquivo.FullName, ex);
+                agendouAlgo = true;
+            }
+        }
+
+        foreach (var sub in pasta.EnumerateDirectories())
+        {
+            if (sub.Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                sub.Delete(recursive: false);   // junção/link: nunca entra nele
+            }
+            else
+            {
+                ApagarArvore(sub, ref agendouAlgo);
+            }
         }
 
         try
         {
-            info.Delete(recursive: true);
+            pasta.Delete(recursive: false);
         }
-        catch (UnauthorizedAccessException)
+        catch (Exception ex) when (ex is UnauthorizedAccessException or IOException)
         {
-            // Causa mais comum: arquivos somente leitura dentro da pasta. Limpamos os atributos e tentamos UMA vez mais.
-            LimparAtributosSomenteLeitura(info);
-            info.Delete(recursive: true);
+            // Só faz sentido agendar a pasta se ela está cheia por causa de itens JÁ agendados; senão é falha de verdade.
+            if (!agendouAlgo)
+            {
+                throw;
+            }
+
+            AgendarOuFalhar(pasta.FullName, ex);
         }
     }
 

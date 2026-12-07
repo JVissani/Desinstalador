@@ -118,7 +118,13 @@ O executor nunca lança exceção por falha do desinstalador: devolve `Resultado
 **Limitações conhecidas (a tratar):**
 - Serviços e tarefas: ver a subseção abaixo (3.4). Sem o `IGerenciadorSistema` configurado, continuam aparecendo como "ainda não é suportada".
 - Cada `sc.exe`/`schtasks.exe` roda com pedido de administrador (`runas`); sem o serviço elevado (seção 3.5), o Windows pode mostrar **um aviso do UAC por comando**.
-- Arquivos em uso (travados) não são removidos: a falha informa o motivo. (Agendar a remoção para o próximo boot fica para depois.)
+- Arquivos em uso (travados): se a exclusão falha por violação de compartilhamento (erro 32/33) ou acesso negado, o item é
+  agendado para ser apagado no próximo boot (`MoveFileEx` com `DELAY_UNTIL_REBOOT`, que grava em `PendingFileRenameOperations`).
+  Ele não conta como "removido": vira `AgendadoNoReinicio` e a tela mostra um aviso para reiniciar. Em pastas, o que não está em
+  uso é apagado na hora e o restante é agendado (arquivos primeiro, pastas de dentro para fora). Ao **restaurar** um backup, o
+  agendamento daquele caminho é cancelado (edita o multi-string do registro), senão o reinício apagaria o que acabou de voltar.
+  Limitações: exige administrador (o valor fica em HKLM); "acesso negado" pode ser um programa em execução ou uma ACL, e não dá
+  para distinguir; sem agendador disponível o item continua sendo falha com o motivo original.
 - Permissões (ACL), proprietário e fluxos alternativos NTFS **não** são preservados no backup/restauração.
 - A pasta de backups (padrão `%ProgramData%\Desinstalador\Backups`) herda as permissões do ProgramData e pode conter dados de usuários; restringir o acesso a administradores está no roteiro.
 - A listagem de backups existe (`IServicoBackup.ListarAsync`, usada na tela "Desfazer"); a expiração automática de backups antigos ainda não.

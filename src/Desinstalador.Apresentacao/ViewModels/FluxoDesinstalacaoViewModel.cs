@@ -85,7 +85,7 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
     [ObservableProperty]
     private ModoDesinstalacao _modo = ModoDesinstalacao.Padrao;
 
-    [NotifyPropertyChangedFor(nameof(EstaOcupado), nameof(PodeDesfazer), nameof(MostrarConfirmacao), nameof(MostrarRevisao), nameof(MostrarResultado), nameof(MostrarFalha), nameof(PodeRemover), nameof(MostrarProgressoLimpeza), nameof(MostrarProgressoGenerico))]
+    [NotifyPropertyChangedFor(nameof(EstaOcupado), nameof(PodeDesfazer), nameof(MostrarConfirmacao), nameof(MostrarRevisao), nameof(MostrarResultado), nameof(MostrarFalha), nameof(PodeRemover), nameof(MostrarProgressoLimpeza), nameof(MostrarProgressoGenerico), nameof(MostrarAvisoReinicio))]
     [NotifyCanExecuteChangedFor(nameof(DesinstalarCommand), nameof(SomenteVarrerCommand), nameof(RemoverSelecionadosCommand), nameof(DesfazerCommand))]
     [ObservableProperty]
     private EtapaFluxo _etapa = EtapaFluxo.Confirmacao;
@@ -116,6 +116,13 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
     [ObservableProperty]
     private string _contagemProgresso = string.Empty;
 
+    /// <summary>Há arquivos em uso agendados para o próximo reinício (a tela pede para reiniciar o computador).</summary>
+    [NotifyPropertyChangedFor(nameof(MostrarAvisoReinicio))]
+    [ObservableProperty]
+    private bool _precisaReiniciar;
+
+    public bool MostrarAvisoReinicio => PrecisaReiniciar && Etapa == EtapaFluxo.Concluido;
+
     public bool MostrarProgressoLimpeza => Etapa == EtapaFluxo.Limpando;
 
     /// <summary>Anel simples (desinstalando/varrendo): a limpeza tem a sua própria tela, com lista item a item.</summary>
@@ -144,6 +151,7 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
         _outros = outrosProgramas ?? Array.Empty<ProgramaInstalado>();
         _ponto = null;
         Desfeito = false;
+        PrecisaReiniciar = false;
         Modo = ModoDesinstalacao.Padrao;
         Mensagem = string.Empty;
         Grupos.Clear();
@@ -347,7 +355,9 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
 
             _ponto = resultado.PontoRestauracao;
             // As falhas por item já aparecem na lista de progresso (com o motivo); "Falhas" fica só para a restauração.
+            PrecisaReiniciar = resultado.Remocao.PrecisaReiniciar;
             Mensagem = $"{resultado.Remocao.Removidos} item(ns) removido(s)"
+                       + (resultado.Remocao.PrecisaReiniciar ? $", {resultado.Remocao.AgendadosNoReinicio} em uso (serão removidos ao reiniciar)" : string.Empty)
                        + (resultado.Remocao.TeveFalhas ? $", {resultado.Remocao.Falhas.Count} falha(s)." : ".");
             Etapa = EtapaFluxo.Concluido;
             OnPropertyChanged(nameof(PodeDesfazer));
@@ -421,6 +431,13 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
 
             // Só consideramos "desfeito" se TUDO voltou; senão o usuário pode tentar de novo.
             Desfeito = r.Completa;
+
+            // Restaurar cancela as remoções agendadas (o backup desfaz o agendamento): não há mais o que reiniciar.
+            if (r.Completa)
+            {
+                PrecisaReiniciar = false;
+            }
+
             Mensagem = r.Completa
                 ? $"{r.Restaurados} item(ns) restaurado(s)."
                 : $"{r.Restaurados} restaurado(s), {r.Falhas.Count} falha(s).";

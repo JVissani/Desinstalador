@@ -11,9 +11,15 @@ public sealed record ResultadoDesinstalacao(bool Sucesso, int CodigoSaida, strin
 public sealed record FalhaRemocao(ItemResidual Item, string Erro);
 
 /// <summary>Resultado de uma remoção de restos.</summary>
-public sealed record ResultadoRemocao(int Removidos, IReadOnlyList<FalhaRemocao> Falhas)
+/// <param name="AgendadosNoReinicio">
+/// Itens em uso que o Windows apagará no próximo reinício. NÃO entram em <paramref name="Removidos"/>:
+/// ainda existem até lá, e dá para cancelar o agendamento restaurando o backup.
+/// </param>
+public sealed record ResultadoRemocao(int Removidos, IReadOnlyList<FalhaRemocao> Falhas, int AgendadosNoReinicio = 0)
 {
     public bool TeveFalhas => Falhas.Count > 0;
+
+    public bool PrecisaReiniciar => AgendadosNoReinicio > 0;
 }
 
 /// <summary>Ponto de restauração criado antes de remover restos (permite desfazer).</summary>
@@ -42,6 +48,9 @@ public enum EstadoItem
     Iniciado = 0,
     Concluido = 1,
     Falhou = 2,
+
+    /// <summary>O arquivo está em uso: o Windows o apagará no próximo reinício.</summary>
+    AgendadoNoReinicio = 3,
 }
 
 /// <summary>

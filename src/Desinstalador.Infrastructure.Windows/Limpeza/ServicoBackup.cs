@@ -36,6 +36,7 @@ public sealed class ServicoBackup : IServicoBackup
     private readonly ILogger<ServicoBackup> _log;
     private readonly IGerenciadorSistema? _sistema;
     private readonly OpcoesSistema _opcoesSistema;
+    private readonly IAgendadorRemocaoNoReinicio? _agendador;
 
     /// <param name="sistema">
     /// Necessário só para RESTAURAR tarefas agendadas (recriá-las via schtasks). Sem ele, o backup de tarefas
@@ -46,8 +47,10 @@ public sealed class ServicoBackup : IServicoBackup
         IRegistroEscrita registro,
         ILogger<ServicoBackup> log,
         IGerenciadorSistema? sistema = null,
-        OpcoesSistema? opcoesSistema = null)
+        OpcoesSistema? opcoesSistema = null,
+        IAgendadorRemocaoNoReinicio? agendador = null)
     {
+        _agendador = agendador;
         _sistema = sistema;
         _opcoesSistema = opcoesSistema ?? new OpcoesSistema();
         _opcoes = opcoes;
@@ -453,6 +456,7 @@ public sealed class ServicoBackup : IServicoBackup
                     RestaurarArquivo(Path.Combine(dados, arquivo.Relativo), entrada.CaminhoOriginal, arquivo);
                 }
 
+                CancelarRemocaoAgendada(entrada.CaminhoOriginal);
                 break;
 
             case TipoResiduo.Pasta:
@@ -468,6 +472,7 @@ public sealed class ServicoBackup : IServicoBackup
                     RestaurarArquivo(Path.Combine(dados, relativo), Path.Combine(entrada.CaminhoOriginal, relativo), arquivo);
                 }
 
+                CancelarRemocaoAgendada(entrada.CaminhoOriginal);
                 break;
 
             case TipoResiduo.ChaveRegistro:
@@ -498,6 +503,31 @@ public sealed class ServicoBackup : IServicoBackup
 
             default:
                 throw new NotSupportedException($"Restauração de '{entrada.Tipo}' não é suportada.");
+        }
+    }
+
+    /// <summary>
+    /// Se o item tinha sido agendado para remoção no reinício (estava em uso), desfaz o agendamento — senão o Windows
+    /// apagaria de novo, no próximo boot, o que acabamos de restaurar. Falha aqui é falha de restauração (avisa o usuário).
+    /// </summary>
+    private void CancelarRemocaoAgendada(string caminho)
+    {
+        if (_agendador is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var n = _agendador.CancelarSob(caminho);
+            if (n > 0)
+            {
+                _log.LogInformation("{Qtd} remoção(ões) agendada(s) para o reinício foram canceladas em '{Caminho}'.", n, caminho);
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new IOException($"Os arquivos foram restaurados, mas não foi possível cancelar a remoção agendada para o reinício; eles podem ser apagados no próximo boot ({ex.Message}).", ex);
         }
     }
 

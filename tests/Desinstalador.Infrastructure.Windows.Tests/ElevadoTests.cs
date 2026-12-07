@@ -101,6 +101,21 @@ public class ProtocoloTests
     }
 
     [Fact]
+    public async Task Resultado_de_remocao_com_agendados_atravessa_o_protocolo()
+    {
+        var resposta = new RespostaElevada { Sucesso = true, Remocao = new ResultadoRemocao(2, Array.Empty<FalhaRemocao>(), AgendadosNoReinicio: 3) };
+        using var fluxo = new MemoryStream();
+
+        await Protocolo.EscreverAsync(fluxo, resposta, CancellationToken.None);
+        fluxo.Position = 0;
+        var lida = await Protocolo.LerAsync<RespostaElevada>(fluxo, 1024 * 1024, CancellationToken.None);
+
+        Assert.Equal(3, lida!.Remocao!.AgendadosNoReinicio);
+        Assert.True(lida.Remocao.PrecisaReiniciar);
+        Assert.Equal(2, lida.Remocao.Removidos);
+    }
+
+    [Fact]
     public async Task Fluxo_vazio_devolve_null()
         => Assert.Null(await Protocolo.LerAsync<RequisicaoElevada>(new MemoryStream(), 1024, CancellationToken.None));
 

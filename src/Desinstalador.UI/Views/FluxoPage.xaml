@@ -97,9 +97,12 @@
             </ScrollViewer>
 
             <!-- 4. Resultado da limpeza (e lista de falhas, se houver) -->
-            <Grid Visibility="{x:Bind ViewModel.MostrarResultado, Mode=OneWay}" RowDefinitions="Auto,*" RowSpacing="8">
+            <Grid Visibility="{x:Bind ViewModel.MostrarResultado, Mode=OneWay}" RowDefinitions="Auto,Auto,*" RowSpacing="8">
+                <InfoBar Grid.Row="0" IsOpen="{x:Bind ViewModel.MostrarAvisoReinicio, Mode=OneWay}" IsClosable="False" Severity="Informational"
+                         Visibility="{x:Bind ViewModel.MostrarAvisoReinicio, Mode=OneWay}" Title="Reinicie o computador"
+                         Message="Alguns arquivos estavam em uso. O Windows os apagará na próxima inicialização. Para cancelar, use Desfazer antes de reiniciar." />
                 <!-- Mensagens da restauração (quando o usuário clica em Desfazer) -->
-                <ItemsControl Grid.Row="0" ItemsSource="{x:Bind ViewModel.Falhas}">
+                <ItemsControl Grid.Row="1" ItemsSource="{x:Bind ViewModel.Falhas}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="x:String">
                             <TextBlock Text="{x:Bind}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
@@ -107,7 +110,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
                 <!-- O que aconteceu com cada item -->
-                <ListView Grid.Row="1" ItemsSource="{x:Bind ViewModel.Progresso}" SelectionMode="None"
+                <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.Progresso}" SelectionMode="None"
                           ItemTemplate="{StaticResource ItemProgressoTemplate}" />
             </Grid>
 

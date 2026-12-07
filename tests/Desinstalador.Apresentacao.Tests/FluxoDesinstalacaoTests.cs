@@ -131,6 +131,35 @@ public class FluxoDesinstalacaoTests
     }
 
     [Fact]
+    public async Task Arquivo_em_uso_agendado_mostra_aviso_de_reinicio()
+    {
+        ComItens();
+        _removedor.AgendarEm.Add(@"C:\Users\x\AppData\Foo");
+        var vm = Criar();
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+
+        await vm.RemoverSelecionadosCommand.ExecuteAsync(null);
+
+        Assert.Equal(EtapaFluxo.Concluido, vm.Etapa);
+        Assert.True(vm.PrecisaReiniciar);
+        Assert.True(vm.MostrarAvisoReinicio);
+        Assert.Contains(vm.Progresso, p => p.Agendado);
+    }
+
+    [Fact]
+    public async Task Sem_arquivo_em_uso_nao_ha_aviso_de_reinicio()
+    {
+        ComItens();
+        var vm = Criar();
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+
+        await vm.RemoverSelecionadosCommand.ExecuteAsync(null);
+
+        Assert.False(vm.PrecisaReiniciar);
+        Assert.False(vm.MostrarAvisoReinicio);
+    }
+
+    [Fact]
     public async Task Desfazer_restaura_o_ponto_e_marca_como_desfeito()
     {
         ComItens();

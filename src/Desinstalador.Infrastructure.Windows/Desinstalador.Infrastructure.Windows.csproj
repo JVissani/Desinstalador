@@ -15,6 +15,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Os testes sobrescrevem a "apagar arquivo" para simular arquivos em uso (impossível de simular de verdade fora do Windows). -->
+    <InternalsVisibleTo Include="Desinstalador.Infrastructure.Windows.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Desinstalador.Core\Desinstalador.Core.csproj" />
   </ItemGroup>
 
