@@ -111,3 +111,75 @@ public class MonitorInstalacaoTests
         Assert.Equal(new[] { @"C:\A\1", @"C:\B\2", @"C:\C\3" }, dif.Adicionados.Select(e => e.Caminho));
     }
 }
+
+public class ConstrutorPerfilTests
+{
+    private static EntradaInstantaneo E(TipoResiduo tipo, string caminho) => new(tipo, caminho);
+
+    private static DiferencaInstalacao Dif(params EntradaInstantaneo[] adicionados)
+        => new(adicionados, Array.Empty<EntradaInstantaneo>(), Array.Empty<EntradaInstantaneo>());
+
+    [Fact]
+    public void Itens_dentro_de_uma_pasta_nova_nao_sao_repetidos()
+    {
+        var perfil = ConstrutorPerfil.Construir("Acme", Dif(
+            E(TipoResiduo.Pasta, @"C:\Program Files\Acme"),
+            E(TipoResiduo.Pasta, @"C:\Program Files\Acme\bin"),
+            E(TipoResiduo.Arquivo, @"C:\Program Files\Acme\bin\app.exe"),
+            E(TipoResiduo.Arquivo, @"C:\Program Files\Acme.ini")));   // nome parecido, mas FORA da pasta
+
+        Assert.Equal(
+            new[] { @"C:\Program Files\Acme", @"C:\Program Files\Acme.ini" },
+            perfil.Itens.Select(i => i.Caminho));
+    }
+
+    [Fact]
+    public void Valores_dentro_de_uma_chave_nova_nao_sao_repetidos()
+    {
+        var perfil = ConstrutorPerfil.Construir("Acme", Dif(
+            E(TipoResiduo.ChaveRegistro, @"HKLM\SOFTWARE\Acme"),
+            E(TipoResiduo.ValorRegistro, @"HKLM\SOFTWARE\Acme\Versao"),
+            E(TipoResiduo.ValorRegistro, @"HKLM\SOFTWARE\Outro\Versao")));   // chave pai não é nova: o valor entra
+
+        Assert.Equal(2, perfil.Itens.Count);
+        Assert.DoesNotContain(perfil.Itens, i => i.Caminho == @"HKLM\SOFTWARE\Acme\Versao");
+    }
+
+    [Fact]
+    public void Alterados_nunca_entram_no_perfil()
+    {
+        var dif = new DiferencaInstalacao(
+            new[] { E(TipoResiduo.Arquivo, @"C:\Acme\a.dll") },
+            new[] { E(TipoResiduo.Arquivo, @"C:\Windows\hosts") },
+            Array.Empty<EntradaInstantaneo>());
+
+        var perfil = ConstrutorPerfil.Construir("Acme", dif);
+
+        Assert.Single(perfil.Itens);
+    }
+
+    [Fact]
+    public void Detecta_o_id_do_programa_pela_chave_Uninstall_nova()
+    {
+        var perfil = ConstrutorPerfil.Construir("Acme", Dif(
+            E(TipoResiduo.ChaveRegistro, @"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\{ABC-123}")));
+
+        Assert.Equal("{ABC-123}", perfil.ProgramaId);
+    }
+
+    [Fact]
+    public void Sem_chave_Uninstall_o_id_fica_nulo()
+        => Assert.Null(ConstrutorPerfil.Construir("Acme", Dif(E(TipoResiduo.Pasta, @"C:\Acme"))).ProgramaId);
+
+    [Fact]
+    public void Nome_vazio_e_recusado()
+        => Assert.Throws<ArgumentException>(() => ConstrutorPerfil.Construir("  ", Dif()));
+
+    [Fact]
+    public void Diferenca_incompleta_gera_perfil_incompleto()
+    {
+        var dif = new DiferencaInstalacao(Array.Empty<EntradaInstantaneo>(), Array.Empty<EntradaInstantaneo>(), Array.Empty<EntradaInstantaneo>(), Incompleta: true);
+
+        Assert.True(ConstrutorPerfil.Construir("Acme", dif).Incompleto);
+    }
+}
