@@ -10,13 +10,14 @@
 
         <TextBlock Grid.Row="0" Text="Programas instalados" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,16" />
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,16">
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,16">
             <AutoSuggestBox Grid.Column="0"
                             PlaceholderText="Pesquisar programas…"
                             QueryIcon="Find"
                             Text="{x:Bind ViewModel.Filtro, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
             <Button Grid.Column="1" Content="Atualizar" Command="{x:Bind ViewModel.CarregarCommand}" />
-            <Button Grid.Column="2" x:Name="BotaoDesinstalar" Content="Desinstalar" Style="{StaticResource AccentButtonStyle}"
+            <Button Grid.Column="2" x:Name="BotaoDetalhes" Content="Detalhes" IsEnabled="False" Click="Detalhes_Click" />
+            <Button Grid.Column="3" x:Name="BotaoDesinstalar" Content="Desinstalar" Style="{StaticResource AccentButtonStyle}"
                     IsEnabled="False" Click="Desinstalar_Click" />
         </Grid>
 

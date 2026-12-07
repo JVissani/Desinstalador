@@ -42,6 +42,7 @@ public partial class App : Application
         // Singleton: a lista de programas fica em cache ao navegar entre telas (não relê o registro toda vez).
         servicos.AddSingleton<ProgramasViewModel>();
         // Transient: cada desinstalação começa com um assistente limpo.
+        servicos.AddTransient<DetalhesProgramaViewModel>();
         servicos.AddTransient<FluxoDesinstalacaoViewModel>();
         servicos.AddTransient<RestauracaoViewModel>();
 

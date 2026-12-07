@@ -159,7 +159,7 @@ A interface roda como usuário comum; o `Desinstalador.Service` (SYSTEM) executa
 3. ✅ Varredor de restos (somente leitura): pastas, atalhos, registro (inclui inicialização automática), serviços e tarefas agendadas — ver seção 3.1.
 4. ✅ Executor do desinstalador oficial (`UninstallString`, `msiexec`, silencioso, forçado) — ver seção 3.2.
 5. ✅ Backup/restauração e removedor de restos (arquivos, pastas, atalhos, chaves e valores do registro) — ver seção 3.3. ✅ Serviços e tarefas agendadas (seção 3.4).
-6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ✅ Progresso item a item na limpeza (seção 3.3). ⬜ Faltam: detalhes do programa, ordenação/colunas.
+6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ✅ Progresso item a item na limpeza (seção 3.3). ✅ Tela de detalhes do programa (todos os dados registrados, avisos de componente do sistema/sem desinstalador/Store, abrir pasta). ⬜ Falta: ordenação/colunas na lista.
 7. ✅ Serviço elevado por named pipe (seção 3.5).
 8. ⬜ Monitor de instalações em tempo real (ETW, sem driver).
 9. ⬜ Gerenciador de inicialização, extensões de navegador, exclusão segura, instalador `Setup.exe`.

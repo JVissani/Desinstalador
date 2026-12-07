@@ -26,13 +26,20 @@ public sealed partial class ProgramasPage : Page
     }
 
     private void Lista_SelectionChanged(object sender, SelectionChangedEventArgs e)
-        => BotaoDesinstalar.IsEnabled = Lista.SelectedItem is ProgramaInstalado;
+    {
+        var tem = Lista.SelectedItem is ProgramaInstalado;
+        BotaoDesinstalar.IsEnabled = tem;
+        BotaoDetalhes.IsEnabled = tem;
+    }
 
-    private void Desinstalar_Click(object sender, RoutedEventArgs e) => AbrirAssistente();
+    private void Desinstalar_Click(object sender, RoutedEventArgs e) => Abrir(typeof(FluxoPage));
 
-    private void Lista_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => AbrirAssistente();
+    private void Detalhes_Click(object sender, RoutedEventArgs e) => Abrir(typeof(DetalhesPage));
 
-    private void AbrirAssistente()
+    // Clique duplo = olhar os detalhes primeiro (mais seguro do que já abrir o assistente de remoção).
+    private void Lista_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e) => Abrir(typeof(DetalhesPage));
+
+    private void Abrir(Type pagina)
     {
         if (Lista.SelectedItem is not ProgramaInstalado programa)
         {
@@ -42,6 +49,6 @@ public sealed partial class ProgramasPage : Page
         // A lista completa vai junto: o classificador usa as OUTRAS instalações para não tratar como resto
         // algo que outro programa instalado ainda usa.
         var outros = ViewModel.Todos.Where(p => p.Id != programa.Id).ToList();
-        Frame.Navigate(typeof(FluxoPage), new ParametroFluxo(programa, outros));
+        Frame.Navigate(pagina, new ParametroFluxo(programa, outros));
     }
 }

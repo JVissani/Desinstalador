@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Page
+    x:Class="Desinstalador.UI.Views.DetalhesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:Desinstalador.Apresentacao.ViewModels">
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="24,8,24,24" RowSpacing="12">
+
+        <TextBlock Grid.Row="0" Style="{StaticResource TitleTextBlockStyle}" Text="{x:Bind ViewModel.Programa.Nome, Mode=OneWay}" />
+
+        <!-- Avisos (componente do sistema, sem desinstalador, app da Store) -->
+        <InfoBar Grid.Row="1" IsOpen="{x:Bind ViewModel.TemAvisos, Mode=OneWay}" IsClosable="False" Severity="Warning"
+                 Title="Atenção" Visibility="{x:Bind ViewModel.TemAvisos, Mode=OneWay}">
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Avisos, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{x:Bind}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </InfoBar>
+
+        <!-- Todos os dados: um par rótulo/valor por linha (texto selecionável, para copiar caminhos e comandos) -->
+        <ScrollViewer Grid.Row="2">
+            <ItemsControl ItemsSource="{x:Bind ViewModel.Campos, Mode=OneWay}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CampoDetalhe">
+                        <Grid ColumnDefinitions="220,*" Padding="0,6" ColumnSpacing="12">
+                            <TextBlock Text="{x:Bind Rotulo}" Opacity="0.7" />
+                            <TextBlock Grid.Column="1" Text="{x:Bind Valor}" TextWrapping="Wrap" IsTextSelectionEnabled="True" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Spacing="8" HorizontalAlignment="Right">
+            <Button Content="Abrir pasta de instalação" IsEnabled="{x:Bind ViewModel.TemLocalInstalacao, Mode=OneWay}" Click="AbrirPasta_Click" />
+            <Button Content="Desinstalar…" Style="{StaticResource AccentButtonStyle}" Click="Desinstalar_Click" />
+            <Button Content="Voltar" Click="Voltar_Click" />
+        </StackPanel>
+    </Grid>
+</Page>
