@@ -181,6 +181,30 @@ Limitações: não ajuda em programas já instalados; a foto "antes" fica só em
 
 Limitações: não cobre `RunOnce`, tarefas agendadas de logon, serviços de início automático (esses seguem nas seções 3.4/3.1), nem a pasta de inicialização de outros usuários. A leitura do estado depende do formato de `StartupApproved` observado no Windows 10/11; o código nunca rodou num Windows real.
 
+### 3.8 Expiração de backups
+
+Cada limpeza guarda um ponto de restauração; sem controle, a pasta de backups só cresce. `ExpiracaoBackups` (Core, puro) aplica uma `PoliticaExpiracao`: **idade máxima** (padrão 90 dias) e **mínimo a manter** (padrão 3). Os N pontos mais recentes **nunca** expiram, mesmo velhos, então o usuário sempre tem ao menos o último "Desfazer". `ListarExpiradosAsync` mostra o que seria apagado sem apagar nada; `ExpirarAsync` apaga ponto a ponto e uma falha (arquivo em uso, sem permissão) é registrada sem impedir os outros.
+
+`IServicoBackup.ExcluirAsync` **recalcula a pasta pelo Id** (nunca usa o caminho do objeto recebido), apaga cópias somente leitura e, se a pasta for um link, remove só o link. Como a pasta de backups é restrita a administradores, a exclusão também existe no serviço elevado: a operação `ExcluirBackup` do pipe só aceita o **Id de um ponto que o serviço conhece** (mesma regra da restauração). A tela *Desfazer* ganhou "Excluir" por ponto e "Limpar backups antigos", ambos com confirmação.
+
+### 3.9 Exclusão segura
+
+`TrituradorArquivos` apaga de modo que o conteúdo não seja recuperável: por arquivo, limpa o atributo somente leitura → sobrescreve **N vezes** (padrão 3: aleatório, aleatório, **zeros** na última) com `WriteThrough` e `Flush(true)` entre passagens → trunca para 0 (some o tamanho dos metadados) → renomeia para um nome aleatório (some o nome original) → exclui. Abre com `FileShare.None`: arquivo em uso **falha sem ser sobrescrito**.
+
+Segurança: tudo é validado **antes** de apagar; recusa raiz de disco, área protegida do Windows e caminho relativo; links têm só o link removido (nunca o destino); falha em um arquivo não interrompe os outros; cancelamento só vale **entre** arquivos (nenhum fica pela metade).
+
+**É irreversível de propósito**: não passa pelo backup (seria contraditório) e só atua no que o usuário escolhe explicitamente, com confirmação. Limitação honesta: em **SSDs**, discos com *wear leveling*, pastas sincronizadas (OneDrive), cópias de sombra e snapshots, o sistema pode manter cópias antigas fora do alcance da sobrescrita; a defesa real nesses casos é a criptografia do disco. Também não cobre fluxos alternativos de dados (ADS) nem outros *hard links* do mesmo arquivo.
+
+### 3.10 Extensões de navegador
+
+`LeitorExtensoesNavegador` lista (somente leitura) as extensões do **Chrome, Edge e Brave** (`manifest.json` da versão mais nova de cada extensão, em todos os perfis; nomes `__MSG_...__` resolvidos pelos arquivos de idioma; estado ativado/desativado das preferências) e do **Firefox** (`extensions.json`, só as instaladas pelo usuário). O `AvaliadorRiscoExtensao` estima o risco pelas permissões: *Alto* = acesso a **todos os sites** + dado sensível (cookies, histórico, tráfego, comunicação com programas...), *Médio* = um dos dois, *Baixo* = nenhum. É um indicador, não um veredito.
+
+**Por que não remove sozinho:** Chrome/Edge/Brave protegem as preferências com um código de integridade (MAC); apagar a pasta da extensão ou editar esses arquivos faz o navegador acusar corrupção, reinstalar ou redefinir configurações. O jeito suportado é a página de extensões do navegador, que o botão "Abrir no navegador" abre (`chrome://extensions`, `edge://extensions`, `brave://extensions`, `about:addons`). Não cobre Opera/Vivaldi nem extensões instaladas por política da empresa (essas não podem ser removidas pelo usuário de qualquer forma).
+
+### 3.11 Instalador (Setup.exe)
+
+`installer\Desinstalador.iss` (Inno Setup 6) e `installer\compilar-instalador.ps1` (publica a interface e o serviço **autocontidos** e chama o `ISCC.exe`). O instalador pede administrador e instala em `Program Files` (pasta que usuários comuns não alteram — requisito do serviço elevado), cria atalhos, fala português e traz a opção **desmarcada por padrão** "Instalar o serviço elevado". A desinstalação remove o serviço antes de apagar os arquivos e **preserva** os backups e os perfis do monitor (dados do usuário). O `AppId` do instalador é fixo e **não deve mudar** depois de publicado.
+
 ## 4. Como o programa funciona depois de pronto
 
 - **Instalação:** um `Setup.exe` (Inno Setup ou WiX) copia os arquivos, cria atalhos (Menu Iniciar/Área de Trabalho) e registra o programa em `Uninstall` — ele aparece na própria lista.
@@ -195,10 +219,10 @@ Limitações: não cobre `RunOnce`, tarefas agendadas de logon, serviços de in�
 3. ✅ Varredor de restos (somente leitura): pastas, atalhos, registro (inclui inicialização automática), serviços e tarefas agendadas — ver seção 3.1.
 4. ✅ Executor do desinstalador oficial (`UninstallString`, `msiexec`, silencioso, forçado) — ver seção 3.2.
 5. ✅ Backup/restauração e removedor de restos (arquivos, pastas, atalhos, chaves e valores do registro) — ver seção 3.3. ✅ Serviços e tarefas agendadas (seção 3.4).
-6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ✅ Progresso item a item na limpeza (seção 3.3). ✅ Tela de detalhes do programa (todos os dados registrados, avisos de componente do sistema/sem desinstalador/Store, abrir pasta). ⬜ Falta: ordenação/colunas na lista.
+6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ✅ Progresso item a item na limpeza (seção 3.3). ✅ Tela de detalhes do programa (todos os dados registrados, avisos de componente do sistema/sem desinstalador/Store, abrir pasta). ✅ Ordenação da lista (nome, editora, versão, tamanho, data; itens sem o dado ficam no fim).
 7. ✅ Serviço elevado por named pipe (seção 3.5).
 8. ✅ Monitor de instalações por foto antes/depois (seção 3.6). ⬜ Rastreio em tempo real (ETW) como evolução.
-9. ✅ Gerenciador de programas da inicialização (seção 3.7). ⬜ Extensões de navegador, exclusão segura, instalador `Setup.exe`.
+9. ✅ Gerenciador de programas da inicialização (seção 3.7). ✅ Extensões de navegador (seção 3.10), exclusão segura (3.9), instalador `Setup.exe` (3.11) e expiração de backups (3.8). ⬜ Falta: validar tudo numa VM Windows, assinatura de código do instalador, atualizações automáticas.
 
 ## 6. Política de sala limpa
 

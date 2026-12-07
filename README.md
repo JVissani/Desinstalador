@@ -58,7 +58,7 @@ dotnet test Desinstalador.Core.slnf
 
 O projeto `Desinstalador.UI` **não foi compilado** quando esta estrutura foi criada (o ambiente era Linux; WinUI 3 só compila no Windows).
 Os pacotes e versões foram escolhidos e conferidos no NuGet, mas pode haver ajustes pequenos na primeira compilação no Visual Studio.
-O `Core`, a `Infrastructure.Windows`, a `Apresentacao` e o `Service` foram compilados e há 405 testes (151 no `Core`, 199 na `Infrastructure.Windows`, 55 na `Apresentacao`). Os testes dos varredores usam pastas temporárias e um registro falso; o acesso ao registro REAL (`RepositorioRegistroWindows`) a escrita REAL no registro (`RegistroEscritaWindows`) e a execução REAL de processos (`ExecutorProcessosWindows`, usada também para `sc.exe` e `schtasks.exe`) e o agendamento REAL para o reinício (`MoveFileEx`) só foram compilados, não executados. **Teste a limpeza primeiro em uma máquina virtual.**
+O `Core`, a `Infrastructure.Windows`, a `Apresentacao` e o `Service` foram compilados e há 486 testes (166 no `Core`, 235 na `Infrastructure.Windows`, 85 na `Apresentacao`). Os testes dos varredores usam pastas temporárias e um registro falso; o acesso ao registro REAL (`RepositorioRegistroWindows`) a escrita REAL no registro (`RegistroEscritaWindows`) e a execução REAL de processos (`ExecutorProcessosWindows`, usada também para `sc.exe` e `schtasks.exe`) o agendamento REAL para o reinício (`MoveFileEx`), a leitura REAL de `StartupApproved`, a exclusão segura em disco real, a leitura das pastas dos navegadores e o **instalador** (`installer\`, nunca compilado) só foram compilados, não executados. **Teste a limpeza primeiro em uma máquina virtual.**
 
 ## Política de desenvolvimento (sala limpa)
 
