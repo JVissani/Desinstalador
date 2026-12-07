@@ -1,5 +1,7 @@
 using Desinstalador.Core.Abstracoes;
 using Desinstalador.Core.Classificacao;
+using Desinstalador.Core.Desinstalacao;
+using Desinstalador.Infrastructure.Windows.Desinstalacao;
 using Desinstalador.Infrastructure.Windows.Programas;
 using Desinstalador.Infrastructure.Windows.Registro;
 using Desinstalador.Infrastructure.Windows.Varredura;
@@ -30,6 +32,10 @@ public static class ExtensoesServicos
         servicos.AddSingleton<IFonteResiduos, VarredorServicos>();
         servicos.AddSingleton<IFonteResiduos, VarredorTarefas>();
         servicos.AddSingleton<IVarredorResiduos, VarredorResiduosComposto>();
+
+        servicos.TryAddSingleton(new OpcoesDesinstalacao());
+        servicos.AddSingleton<IExecutorProcessos, ExecutorProcessosWindows>();
+        servicos.AddSingleton<IExecutorDesinstalacao, ExecutorDesinstalacao>();
 
         servicos.AddSingleton<IClassificadorResiduos>(p => new ClassificadorResiduos(p.GetRequiredService<OpcoesClassificacao>()));
 

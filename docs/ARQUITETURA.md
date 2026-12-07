@@ -75,6 +75,27 @@ Há também um limite de candidatos por fonte e suporte a cancelamento.
 
 Evidência extra para serviços e inicialização: o classificador lê o `Detalhe` do candidato (linha de comando) e, se o executável fica na pasta de instalação confiável, soma +70. As chaves `...\CurrentVersion\Run` são exceção à proteção de `HKLM/HKCU\SOFTWARE\Microsoft` (os **valores** delas podem ser removidos; a chave `Run` em si continua protegida).
 
+### 3.2 Como o executor do desinstalador oficial funciona
+
+Fluxo: **planejar → executar → interpretar o código de saída → verificar**.
+
+1. **Planejar** (`PlanejadorDesinstalacao`, no Core, função pura e muito testada) decide o que rodar em cada modo:
+
+   | Situação | Padrão | Silencioso | Forçado |
+   |---|---|---|---|
+   | Windows Installer (MSI) | `msiexec /x {GUID}` | `msiexec /x {GUID} /qn /norestart` | nada é executado |
+   | Inno Setup (`unins000.exe`) | comando do programa | + `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART` | nada é executado |
+   | Programa com `QuietUninstallString` | comando do programa | o comando silencioso dele | nada é executado |
+   | Qualquer outro | comando do programa | **cai para o padrão e avisa** (não adivinhamos opções) | nada é executado |
+
+   O Windows costuma gravar `msiexec /I{GUID}` (abre "modificar/reparar"); o planejador sempre converte para `/x` (remover).
+2. **Segurança:** só são executados caminhos completos com letra de unidade terminando em `.exe`, ou `msiexec`/`rundll32`. Nomes soltos (`setup.exe`), caminhos de rede, scripts e `cmd.exe` são recusados **antes** de chegar ao sistema. Nada passa por um shell (sem `&`, `|`).
+3. **Executar** (`ExecutorProcessosWindows`): usa ShellExecute para que desinstaladores que exigem administrador funcionem; pede elevação (UAC) só para programas da máquina e só se o processo atual não for administrador. Há tempo limite (padrão 30 min); ao estourar, o desinstalador **não é encerrado à força** (poderia deixar o programa pela metade).
+4. **Interpretar** (`InterpretadorCodigoSaida`): `0` = ok; MSI `3010`/`1641` = ok mas reiniciar; `1605` = já removido; `1602` = cancelado; `1618` = outra instalação em andamento; `1223`/`740` = permissão de administrador negada.
+5. **Verificar:** muitos desinstaladores copiam-se para o Temp e encerram o processo original na hora, enquanto a remoção real continua. Por isso, após o código de saída "ok", o executor consulta a lista de programas até o alvo sumir (padrão: até 30 s). Se o programa continuar lá, o resultado é **falha** com explicação (ex.: o usuário clicou em "Cancelar" e o instalador ainda saiu com código 0).
+
+O executor nunca lança exceção por falha do desinstalador: devolve `ResultadoDesinstalacao` com a mensagem, sempre citando o programa e o Id nos logs. Só o cancelamento pelo chamador propaga `OperationCanceledException`.
+
 ## 4. Como o programa funciona depois de pronto
 
 - **Instalação:** um `Setup.exe` (Inno Setup ou WiX) copia os arquivos, cria atalhos (Menu Iniciar/Área de Trabalho) e registra o programa em `Uninstall` — ele aparece na própria lista.
@@ -87,7 +108,7 @@ Evidência extra para serviços e inicialização: o classificador lê o `Detalh
 1. ✅ Estrutura da solução, modelos, contratos e classificação (com testes).
 2. ✅ Provedor de programas via registro (Win32/MSI, 64/32 bits, usuário) — falta cobrir apps da Store (`PackageManager`).
 3. ✅ Varredor de restos (somente leitura): pastas, atalhos, registro (inclui inicialização automática), serviços e tarefas agendadas — ver seção 3.1.
-4. ⬜ Executor do desinstalador oficial (`UninstallString`, `msiexec`, silencioso, forçado).
+4. ✅ Executor do desinstalador oficial (`UninstallString`, `msiexec`, silencioso, forçado) — ver seção 3.2.
 5. ⬜ Backup/restauração (exportar chaves `.reg` + cópia de arquivos) e removedor com confirmação.
 6. ⬜ Interface completa: detalhes do programa, revisão de restos por nível, lote, progresso.
 7. ⬜ Monitor de instalações em tempo real (ETW, sem driver).

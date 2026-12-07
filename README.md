@@ -2,7 +2,7 @@
 
 Desinstalador moderno para Windows (WinUI 3), com varredura de restos, níveis de segurança e backup reversível.
 
-> **Estado atual:** `Core` (modelos, contratos e classificação de restos), listagem de programas e **varredor de restos (somente leitura)**, testados.
+> **Estado atual:** `Core` (modelos, contratos e classificação de restos), listagem de programas **varredor de restos (somente leitura)** e **executor do desinstalador oficial**, testados.
 > A interface (`Desinstalador.UI`) ainda é um esqueleto que lista os programas instalados e não usa o varredor. As demais funções estão no roteiro em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
 ## Estrutura
@@ -55,7 +55,7 @@ dotnet test Desinstalador.Core.slnf
 
 O projeto `Desinstalador.UI` **não foi compilado** quando esta estrutura foi criada (o ambiente era Linux; WinUI 3 só compila no Windows).
 Os pacotes e versões foram escolhidos e conferidos no NuGet, mas pode haver ajustes pequenos na primeira compilação no Visual Studio.
-O `Core`, a `Infrastructure.Windows` e o `Service` foram compilados e há 76 testes (57 no `Core`, 19 nos varredores). Os testes dos varredores usam pastas temporárias e um registro falso; o acesso ao registro REAL (`RepositorioRegistroWindows`) só foi compilado, não executado.
+O `Core`, a `Infrastructure.Windows` e o `Service` foram compilados e há 136 testes (101 no `Core`, 35 na `Infrastructure.Windows`). Os testes dos varredores usam pastas temporárias e um registro falso; o acesso ao registro REAL (`RepositorioRegistroWindows`) e a execução REAL de processos (`ExecutorProcessosWindows`) só foram compilados, não executados.
 
 ## Política de desenvolvimento (sala limpa)
 

@@ -4,7 +4,8 @@ namespace Desinstalador.Core.Modelos;
 /// <param name="Sucesso">Se terminou sem erro.</param>
 /// <param name="CodigoSaida">Código de saída do processo (0 = ok na maioria dos instaladores).</param>
 /// <param name="Mensagem">Detalhe legível, principalmente em caso de falha.</param>
-public sealed record ResultadoDesinstalacao(bool Sucesso, int CodigoSaida, string? Mensagem = null);
+/// <param name="PrecisaReiniciar">Se o Windows precisa ser reiniciado para concluir a remoção.</param>
+public sealed record ResultadoDesinstalacao(bool Sucesso, int CodigoSaida, string? Mensagem = null, bool PrecisaReiniciar = false);
 
 /// <summary>Um item que não pôde ser removido, com o motivo — para o log mostrar EXATAMENTE qual falhou.</summary>
 public sealed record FalhaRemocao(ItemResidual Item, string Erro);
