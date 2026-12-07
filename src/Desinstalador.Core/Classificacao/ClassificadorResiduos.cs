@@ -55,6 +55,12 @@ public sealed class ClassificadorResiduos : IClassificadorResiduos
         var trechosCandidato = PoliticaCaminhosProtegidos.Segmentar(candidato.Caminho, manterUnidade: true);
         var parteVariavel = _politica.ParteVariavel(candidato.Caminho);
 
+        // Executável citado em serviços/entradas de inicialização (aspas e argumentos são descartados).
+        var executavel = ComandoUtil.ExtrairCaminhoExecutavel(candidato.Detalhe);
+        var trechosDetalhe = executavel is null ? null : PoliticaCaminhosProtegidos.Segmentar(executavel, manterUnidade: true);
+        var localDoAlvo = LocalConfiavel(alvo);
+        var detalheNoLocalDoAlvo = trechosDetalhe is not null && localDoAlvo is not null && IniciaCom(trechosDetalhe, localDoAlvo);
+
         // 2a) Evidência mais forte: a informação vem do próprio programa.
         var dentroDoLocalDoAlvo = EstaDentroDoLocalConfiavel(trechosCandidato, alvo);
         if (dentroDoLocalDoAlvo)
@@ -67,6 +73,12 @@ public sealed class ClassificadorResiduos : IClassificadorResiduos
             // A chave "Uninstall\Foo" que sobra depois de remover o Foo é, por definição, dele.
             pontos += _opcoes.PesoLocalInstalacao;
             motivos.Add("É a entrada de desinstalação do próprio programa.");
+        }
+        else if (detalheNoLocalDoAlvo)
+        {
+            // Serviços e entradas de inicialização: o que importa é ONDE está o executável que eles chamam.
+            pontos += _opcoes.PesoLocalInstalacao;
+            motivos.Add("O executável chamado fica na pasta de instalação do programa.");
         }
 
         // 2b) Nome do programa nos trechos "variáveis" do caminho.
@@ -103,7 +115,7 @@ public sealed class ClassificadorResiduos : IClassificadorResiduos
         }
 
         // 3) Pertence a um vizinho? Então reduzimos a confiança.
-        var vizinho = ProcurarOutroProprietario(contexto, trechosCandidato, trechosNormalizados, nomeNormalizado, dentroDoLocalDoAlvo);
+        var vizinho = ProcurarOutroProprietario(contexto, trechosCandidato, trechosDetalhe, trechosNormalizados, nomeNormalizado, dentroDoLocalDoAlvo || detalheNoLocalDoAlvo);
         if (vizinho is not null)
         {
             pontos -= _opcoes.PenalidadeOutroPrograma;
@@ -179,27 +191,13 @@ public sealed class ClassificadorResiduos : IClassificadorResiduos
 
     private string Normalizar(string? texto) => NormalizadorTexto.Normalizar(texto, _opcoes.PalavrasIgnoradas);
 
-    /// <summary>
-    /// O local de instalação só vale como evidência se for CONFIÁVEL. Muitos instaladores gravam valores
-    /// genéricos ("C:\Program Files", "C:\Windows\Installer"); tratá-los como "pasta do programa" faria
-    /// tudo dentro deles parecer resto.
-    /// </summary>
     private bool EstaDentroDoLocalConfiavel(string[] trechosCandidato, ProgramaInstalado programa)
     {
-        var trechosLocal = LocalConfiavel(programa);
+        var trechosLocal = _politica.LocalConfiavel(programa);
         return trechosLocal is not null && IniciaCom(trechosCandidato, trechosLocal);
     }
 
-    private string[]? LocalConfiavel(ProgramaInstalado programa)
-    {
-        if (string.IsNullOrWhiteSpace(programa.LocalInstalacao) || _politica.EhProtegido(programa.LocalInstalacao))
-        {
-            return null;
-        }
-
-        var trechos = PoliticaCaminhosProtegidos.Segmentar(programa.LocalInstalacao, manterUnidade: true);
-        return trechos.Length == 0 ? null : trechos;
-    }
+    private string[]? LocalConfiavel(ProgramaInstalado programa) => _politica.LocalConfiavel(programa);
 
     private static bool EhChaveDesinstalacaoDoAlvo(string[] trechosCandidato, ProgramaInstalado alvo)
     {
@@ -220,6 +218,7 @@ public sealed class ClassificadorResiduos : IClassificadorResiduos
     private ProgramaInstalado? ProcurarOutroProprietario(
         ContextoClassificacao contexto,
         string[] trechosCandidato,
+        string[]? trechosDetalhe,
         string[] trechosNormalizados,
         string nomeNormalizadoDoAlvo,
         bool dentroDoLocalDoAlvo)
@@ -243,7 +242,9 @@ public sealed class ClassificadorResiduos : IClassificadorResiduos
             if (!dentroDoLocalDoAlvo)
             {
                 var localDoOutro = LocalConfiavel(outro);
-                if (localDoOutro is not null && IniciaCom(trechosCandidato, localDoOutro))
+                if (localDoOutro is not null
+                    && (IniciaCom(trechosCandidato, localDoOutro)
+                        || (trechosDetalhe is not null && IniciaCom(trechosDetalhe, localDoOutro))))
                 {
                     return outro;
                 }

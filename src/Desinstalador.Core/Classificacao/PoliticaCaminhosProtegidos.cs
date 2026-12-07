@@ -66,6 +66,22 @@ internal sealed class PoliticaCaminhosProtegidos
     }
 
     /// <summary>
+    /// Trechos da pasta de instalação do programa, ou <c>null</c> se ela não for CONFIÁVEL.
+    /// Muitos instaladores gravam valores genéricos ("C:\Program Files", "C:\Windows\Installer"); tratá-los como
+    /// "pasta do programa" faria tudo dentro deles parecer resto.
+    /// </summary>
+    public string[]? LocalConfiavel(Modelos.ProgramaInstalado programa)
+    {
+        if (string.IsNullOrWhiteSpace(programa.LocalInstalacao) || EhProtegido(programa.LocalInstalacao))
+        {
+            return null;
+        }
+
+        var trechos = Segmentar(programa.LocalInstalacao, manterUnidade: true);
+        return trechos.Length == 0 ? null : trechos;
+    }
+
+    /// <summary>
     /// Devolve só a parte do caminho DEPOIS do maior contêiner conhecido.
     /// Ex.: "\Users\Foo\AppData\Roaming\Acme\Foo" → ["Acme", "Foo"]; o "Foo" do nome de usuário é ignorado.
     /// </summary>

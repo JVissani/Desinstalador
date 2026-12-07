@@ -53,6 +53,28 @@ Cuidados contra falsos positivos (todos com testes):
 
 Nada é fixo no código: pesos, limiares, listas de proteção e nível de seleção automática vêm de `OpcoesClassificacao`.
 
+### 3.1 Como o varredor funciona
+
+O `VarredorResiduosComposto` soma várias **fontes** (`IFonteResiduos`), cada uma independente e **somente leitura**:
+
+| Fonte | O que procura | Observações |
+|---|---|---|
+| `VarredorArquivos` | Pasta de instalação + pastas com o nome/editora nas raízes (Program Files, ProgramData, AppData...) | Ignora links simbólicos; profundidade máxima configurável (padrão 2) |
+| `VarredorAtalhos` | Arquivos `.lnk` e pastas do Menu Iniciar/Área de Trabalho | Compara só o nome (ler o destino do atalho exige COM; fica para depois) |
+| `VarredorRegistro` | Chaves em `HKCU/HKLM\SOFTWARE`, a chave `Uninstall` que ficou e valores em `Run` | Pula `Microsoft`, `Classes`, `Policies` |
+| `VarredorServicos` | Serviços pelo nome ou pelo executável (`ImagePath`) na pasta do programa | Devolve o NOME do serviço (o caminho do registro é área protegida) |
+| `VarredorTarefas` | Tarefas agendadas pelo nome | Lê `System32\Tasks`; pode exigir administrador |
+
+Regras de busca (em `TermosBusca`, no Core):
+- **Casou pelo NOME** → a pasta/chave inteira é UM candidato e não se desce nela (evita milhões de itens).
+- **Casou só pela EDITORA** → é devolvida e **continua sendo explorada**, pois o produto está dentro (`Acme\Foo`).
+- Os mesmos tamanhos mínimos de nome do classificador valem aqui, para os dois concordarem.
+
+O varredor **não decide nada**: só encontra. Cada candidato passa depois pelo classificador (seção 3). Falhas são isoladas: se uma pasta, uma chave ou uma fonte inteira falhar, o log registra **qual** (pasta/chave/fonte e o programa) e a varredura continua.
+Há também um limite de candidatos por fonte e suporte a cancelamento.
+
+Evidência extra para serviços e inicialização: o classificador lê o `Detalhe` do candidato (linha de comando) e, se o executável fica na pasta de instalação confiável, soma +70. As chaves `...\CurrentVersion\Run` são exceção à proteção de `HKLM/HKCU\SOFTWARE\Microsoft` (os **valores** delas podem ser removidos; a chave `Run` em si continua protegida).
+
 ## 4. Como o programa funciona depois de pronto
 
 - **Instalação:** um `Setup.exe` (Inno Setup ou WiX) copia os arquivos, cria atalhos (Menu Iniciar/Área de Trabalho) e registra o programa em `Uninstall` — ele aparece na própria lista.
@@ -64,7 +86,7 @@ Nada é fixo no código: pesos, limiares, listas de proteção e nível de sele�
 
 1. ✅ Estrutura da solução, modelos, contratos e classificação (com testes).
 2. ✅ Provedor de programas via registro (Win32/MSI, 64/32 bits, usuário) — falta cobrir apps da Store (`PackageManager`).
-3. ⬜ Varredor de restos (somente leitura): arquivos, registro, serviços, tarefas.
+3. ✅ Varredor de restos (somente leitura): pastas, atalhos, registro (inclui inicialização automática), serviços e tarefas agendadas — ver seção 3.1.
 4. ⬜ Executor do desinstalador oficial (`UninstallString`, `msiexec`, silencioso, forçado).
 5. ⬜ Backup/restauração (exportar chaves `.reg` + cópia de arquivos) e removedor com confirmação.
 6. ⬜ Interface completa: detalhes do programa, revisão de restos por nível, lote, progresso.

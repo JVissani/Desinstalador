@@ -226,3 +226,66 @@ public class ClassificadorResiduosTests
             resultado.Select(i => i.Nivel).ToArray());
     }
 }
+
+/// <summary>Serviços e entradas de inicialização: o que vale é ONDE está o executável que eles chamam.</summary>
+public class ClassificadorServicosEInicializacaoTests
+{
+    private static readonly ProgramaInstalado Foo = new()
+    {
+        Id = "foo",
+        Nome = "Foo",
+        LocalInstalacao = @"C:\Program Files\Foo",
+    };
+
+    private static ItemResidual? Classificar(CandidatoResiduo candidato, params ProgramaInstalado[] outros)
+        => new ClassificadorResiduos().Classificar(new ContextoClassificacao(Foo, outros), candidato);
+
+    [Fact]
+    public void Servico_cujo_executavel_esta_na_pasta_do_programa_e_seguro()
+    {
+        var item = Classificar(new CandidatoResiduo(TipoResiduo.Servico, "XyzSvc", @"""C:\Program Files\Foo\svc.exe"" -k run"));
+
+        Assert.NotNull(item);
+        Assert.Equal(NivelSeguranca.Seguro, item.Nivel);
+    }
+
+    [Fact]
+    public void Servico_com_nome_estranho_e_executavel_em_outro_lugar_e_descartado()
+    {
+        var item = Classificar(new CandidatoResiduo(TipoResiduo.Servico, "XyzSvc", @"C:\Windows\System32\svchost.exe -k netsvcs"));
+
+        Assert.Null(item);
+    }
+
+    [Fact]
+    public void Servico_cujo_executavel_esta_na_pasta_de_outro_programa_nao_e_sugerido()
+    {
+        var bar = new ProgramaInstalado { Id = "bar", Nome = "Bar", LocalInstalacao = @"C:\Program Files\Bar" };
+
+        var item = Classificar(new CandidatoResiduo(TipoResiduo.Servico, "BarFooSvc", @"C:\Program Files\Bar\svc.exe"), bar);
+
+        Assert.Null(item);
+    }
+
+    [Fact]
+    public void Entrada_de_inicializacao_apontando_para_o_programa_nao_e_protegida_e_e_segura()
+    {
+        // O valor fica dentro de HKCU\SOFTWARE\Microsoft (protegido), mas as chaves "Run" são exceção: é onde o resto mora.
+        var item = Classificar(new CandidatoResiduo(
+            TipoResiduo.ValorRegistro,
+            @"HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run\FooTray",
+            @"""C:\Program Files\Foo\tray.exe"""));
+
+        Assert.NotNull(item);
+        Assert.Equal(NivelSeguranca.Seguro, item.Nivel);
+    }
+
+    [Fact]
+    public void A_propria_chave_Run_continua_protegida()
+    {
+        var item = Classificar(new CandidatoResiduo(TipoResiduo.ChaveRegistro, @"HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run"));
+
+        Assert.NotNull(item);
+        Assert.Equal(NivelSeguranca.Protegido, item.Nivel);
+    }
+}

@@ -2,8 +2,8 @@
 
 Desinstalador moderno para Windows (WinUI 3), com varredura de restos, níveis de segurança e backup reversível.
 
-> **Estado atual:** estrutura da solução + camada `Core` (modelos, contratos e classificação de restos) testada.
-> A interface (`Desinstalador.UI`) é um esqueleto que lista os programas instalados. As demais funções estão no roteiro em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
+> **Estado atual:** `Core` (modelos, contratos e classificação de restos), listagem de programas e **varredor de restos (somente leitura)**, testados.
+> A interface (`Desinstalador.UI`) ainda é um esqueleto que lista os programas instalados e não usa o varredor. As demais funções estão no roteiro em [`docs/ARQUITETURA.md`](docs/ARQUITETURA.md).
 
 ## Estrutura
 
@@ -15,7 +15,8 @@ Desinstalador/
 │   ├── Desinstalador.Service/                # processo elevado (serviço do Windows)
 │   └── Desinstalador.UI/                     # interface WinUI 3 (MVVM)
 ├── tests/
-│   └── Desinstalador.Core.Tests/             # testes xUnit da classificação
+│   ├── Desinstalador.Core.Tests/             # testes xUnit da classificação e dos termos de busca
+│   └── Desinstalador.Infrastructure.Windows.Tests/  # testes dos varredores (pastas temporárias + registro falso)
 ├── docs/ARQUITETURA.md
 ├── Desinstalador.sln                         # solução completa (só abre/compila no Windows)
 └── Desinstalador.Core.slnf                   # filtro: tudo, exceto a UI (compila em Linux/CI)
@@ -41,6 +42,7 @@ Pela linha de comando (PowerShell):
 dotnet restore Desinstalador.sln
 dotnet build Desinstalador.sln -c Debug -p:Platform=x64
 dotnet test tests/Desinstalador.Core.Tests
+dotnet test tests/Desinstalador.Infrastructure.Windows.Tests
 ```
 
 ### Só o Core, os testes e o serviço (qualquer sistema)
@@ -53,7 +55,7 @@ dotnet test Desinstalador.Core.slnf
 
 O projeto `Desinstalador.UI` **não foi compilado** quando esta estrutura foi criada (o ambiente era Linux; WinUI 3 só compila no Windows).
 Os pacotes e versões foram escolhidos e conferidos no NuGet, mas pode haver ajustes pequenos na primeira compilação no Visual Studio.
-O `Core`, a `Infrastructure.Windows` e o `Service` foram compilados e o `Core` está coberto por 31 testes.
+O `Core`, a `Infrastructure.Windows` e o `Service` foram compilados e há 76 testes (57 no `Core`, 19 nos varredores). Os testes dos varredores usam pastas temporárias e um registro falso; o acesso ao registro REAL (`RepositorioRegistroWindows`) só foi compilado, não executado.
 
 ## Política de desenvolvimento (sala limpa)
 

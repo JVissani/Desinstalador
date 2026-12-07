@@ -1,6 +1,4 @@
-using Desinstalador.Core.Abstracoes;
-using Desinstalador.Core.Classificacao;
-using Desinstalador.Infrastructure.Windows.Programas;
+using Desinstalador.Infrastructure.Windows;
 using Desinstalador.UI.ViewModels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.UI.Xaml;
@@ -33,8 +31,7 @@ public partial class App : Application
         var servicos = new ServiceCollection();
 
         servicos.AddLogging();
-        servicos.AddSingleton<IProvedorProgramas, ProvedorProgramasRegistro>();
-        servicos.AddSingleton<IClassificadorResiduos>(_ => new ClassificadorResiduos());
+        servicos.AddInfraestruturaWindows();
         servicos.AddTransient<ProgramasViewModel>();
 
         return servicos.BuildServiceProvider();

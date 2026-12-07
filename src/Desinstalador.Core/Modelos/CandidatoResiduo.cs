@@ -10,6 +10,11 @@ namespace Desinstalador.Core.Modelos;
 /// <param name="Tipo">Categoria do achado.</param>
 /// <param name="Caminho">
 /// Caminho de arquivo/pasta ("C:\Users\...") ou de registro ("HKCU\SOFTWARE\...", sempre com a sigla do hive).
-/// Para serviços e tarefas agendadas, o nome/caminho do item.
+/// Para valores de registro, o caminho da chave + "\" + nome do valor.
+/// Para serviços e tarefas agendadas, o nome do item.
 /// </param>
-public sealed record CandidatoResiduo(TipoResiduo Tipo, string Caminho);
+/// <param name="Detalhe">
+/// Informação extra que ajuda a decidir: o comando de um serviço (ImagePath) ou o dado de uma entrada de inicialização.
+/// Permite saber se o executável aponta para a pasta de instalação do programa.
+/// </param>
+public sealed record CandidatoResiduo(TipoResiduo Tipo, string Caminho, string? Detalhe = null);

@@ -136,6 +136,11 @@ public sealed record OpcoesClassificacao
         @"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
         @"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall",
         @"HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall",
+
+        // Entradas de inicialização automática (valores em "Run"): comuns como resto de programas.
+        @"HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
+        @"HKLM\SOFTWARE\WOW6432Node\Microsoft\Windows\CurrentVersion\Run",
+        @"HKCU\SOFTWARE\Microsoft\Windows\CurrentVersion\Run",
     };
 
     /// <summary>Configuração padrão recomendada.</summary>
