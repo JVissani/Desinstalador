@@ -9,6 +9,26 @@
                 <!-- Estilos e controles Fluent do WinUI 3 -->
                 <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
             </ResourceDictionary.MergedDictionaries>
+
+            <!--
+                Linha de lista em forma de "cartão" (Windows 11). Só recursos de tema (ThemeResource), então funciona
+                no claro e no escuro; o realce ao passar o mouse e o indicador de seleção são os do próprio ListViewItem.
+            -->
+            <Style x:Key="EstiloCartaoLista" TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
+                <Setter Property="Background" Value="{ThemeResource CardBackgroundFillColorDefaultBrush}" />
+                <Setter Property="BorderBrush" Value="{ThemeResource CardStrokeColorDefaultBrush}" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="CornerRadius" Value="{ThemeResource OverlayCornerRadius}" />
+                <Setter Property="Margin" Value="0,0,0,4" />
+                <Setter Property="Padding" Value="16,8" />
+                <Setter Property="MinHeight" Value="60" />
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            </Style>
+
+            <!-- Texto de apoio (editora, datas, descrições) com a cor secundária do tema, em vez de opacidade. -->
+            <Style x:Key="EstiloTextoSecundario" TargetType="TextBlock" BasedOn="{StaticResource CaptionTextBlockStyle}">
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

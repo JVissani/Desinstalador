@@ -27,9 +27,8 @@ public sealed partial class ProgramasPage : Page
 
     private void Lista_SelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        var tem = Lista.SelectedItem is ProgramaInstalado;
-        BotaoDesinstalar.IsEnabled = tem;
-        BotaoDetalhes.IsEnabled = tem;
+        // Detalhes/Desinstalar seguem ViewModel.TemSelecao (binding): sem programa selecionado, ficam desativados.
+        ViewModel.ProgramaSelecionado = Lista.SelectedItem as ProgramaInstalado;
     }
 
     private void Desinstalar_Click(object sender, RoutedEventArgs e) => Abrir(typeof(FluxoPage));

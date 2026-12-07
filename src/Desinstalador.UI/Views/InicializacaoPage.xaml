@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Desinstalador.Apresentacao.ViewModels">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="24,8,24,24" RowSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="32,16,32,24" RowSpacing="12">
 
         <TextBlock Grid.Row="0" Text="Programas da inicialização" Style="{StaticResource TitleTextBlockStyle}" />
 
@@ -15,17 +15,17 @@
         <TextBlock Grid.Row="2" Text="{x:Bind ViewModel.Mensagem, Mode=OneWay}" TextWrapping="Wrap" />
 
         <Grid Grid.Row="3">
-            <ListView ItemsSource="{x:Bind ViewModel.Itens}" SelectionMode="None">
+            <ListView ItemsSource="{x:Bind ViewModel.Itens}" SelectionMode="None" ItemContainerStyle="{StaticResource EstiloCartaoLista}">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:ItemInicializacaoViewModel">
-                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,8">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,4">
                             <!-- Toggled é tratado no code-behind: precisa distinguir clique do usuário de atualização da lista. -->
                             <ToggleSwitch Grid.Column="0" IsOn="{x:Bind Habilitada, Mode=OneWay}" IsEnabled="{x:Bind PodeAlterar}"
                                           OnContent="" OffContent="" Toggled="Alternar_Toggled" />
                             <StackPanel Grid.Column="1">
                                 <TextBlock Text="{x:Bind Nome}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="{x:Bind Comando}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Text="{x:Bind OrigemTexto}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" />
+                                <TextBlock Text="{x:Bind Comando}" Style="{StaticResource EstiloTextoSecundario}" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Text="{x:Bind OrigemTexto}" Style="{StaticResource EstiloTextoSecundario}" />
                                 <TextBlock Text="{x:Bind Aviso}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource SystemFillColorCautionBrush}" />
                             </StackPanel>
                             <Button Grid.Column="2" Content="Remover" IsEnabled="{x:Bind PodeAlterar}" Click="Remover_Click" />

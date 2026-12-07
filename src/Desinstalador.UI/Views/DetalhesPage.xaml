@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Desinstalador.Apresentacao.ViewModels">
 
-    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="24,8,24,24" RowSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,*,Auto" Padding="32,16,32,24" RowSpacing="12">
 
         <TextBlock Grid.Row="0" Style="{StaticResource TitleTextBlockStyle}" Text="{x:Bind ViewModel.Programa.Nome, Mode=OneWay}" />
 

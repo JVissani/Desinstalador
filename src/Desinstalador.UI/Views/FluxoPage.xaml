@@ -22,7 +22,7 @@
         </DataTemplate>
     </Page.Resources>
 
-    <Grid RowDefinitions="Auto,*,Auto" Padding="24,8,24,24" RowSpacing="12">
+    <Grid RowDefinitions="Auto,*,Auto" Padding="32,16,32,24" RowSpacing="12">
 
         <!-- Cabeçalho -->
         <StackPanel Grid.Row="0" Spacing="4">

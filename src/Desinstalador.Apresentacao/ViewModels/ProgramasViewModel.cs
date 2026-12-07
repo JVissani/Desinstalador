@@ -51,6 +51,17 @@ public sealed partial class ProgramasViewModel : ObservableObject
     [ObservableProperty]
     private bool _decrescente;
 
+    /// <summary>Programa escolhido na lista (a tela informa). Detalhes e Desinstalar só ficam ativos com um selecionado.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TemSelecao))]
+    private ProgramaInstalado? _programaSelecionado;
+
+    public bool TemSelecao => ProgramaSelecionado is not null;
+
+    /// <summary>Texto do cabeçalho: quantos programas aparecem e, se houver, o tamanho somado (ex.: "42 programas · 3,1 GB").</summary>
+    [ObservableProperty]
+    private string _resumo = string.Empty;
+
     partial void OnFiltroChanged(string value) => AplicarFiltro();
 
     partial void OnCriterioChanged(CriterioOrdenacao value) => AplicarFiltro();
@@ -106,6 +117,19 @@ public sealed partial class ProgramasViewModel : ObservableObject
         {
             Programas.Add(programa);
         }
+
+        Resumo = MontarResumo(Programas, _todos.Count);
+    }
+
+    /// <summary>"1 programa", "42 programas · 3,1 GB" ou, com filtro, "3 de 42 programas · 120 MB".</summary>
+    public static string MontarResumo(IReadOnlyCollection<ProgramaInstalado> visiveis, int total)
+    {
+        var quantidade = visiveis.Count == total
+            ? $"{total} {(total == 1 ? "programa" : "programas")}"
+            : $"{visiveis.Count} de {total} {(total == 1 ? "programa" : "programas")}";
+
+        var kb = visiveis.Sum(p => p.TamanhoEstimadoKb is > 0 ? p.TamanhoEstimadoKb.Value : 0);
+        return kb > 0 ? $"{quantidade} · {DetalhesProgramaViewModel.FormatarTamanho(kb)}" : quantidade;
     }
 
     /// <summary>

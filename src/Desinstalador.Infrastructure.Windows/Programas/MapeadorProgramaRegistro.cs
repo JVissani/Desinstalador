@@ -54,6 +54,8 @@ internal static class MapeadorProgramaRegistro
             Arquitetura = arquitetura,
             TamanhoEstimadoKb = Numero(valores, "EstimatedSize"),
             DataInstalacao = Data(Texto(valores, "InstallDate")),
+            // Guardado bruto (com aspas, índice e %VARIAVEIS%): quem exibe interpreta com ReferenciaIcone.
+            CaminhoIcone = Texto(valores, "DisplayIcon")?.Trim(),
             EhComponenteDeSistema = false,
         };
     }

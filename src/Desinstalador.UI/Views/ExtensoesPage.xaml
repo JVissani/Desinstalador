@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Desinstalador.Apresentacao.ViewModels">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="24,8,24,24" RowSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="32,16,32,24" RowSpacing="12">
 
         <TextBlock Grid.Row="0" Text="Extensões de navegador" Style="{StaticResource TitleTextBlockStyle}" />
 
@@ -19,13 +19,13 @@
         </StackPanel>
 
         <Grid Grid.Row="3">
-            <ListView ItemsSource="{x:Bind ViewModel.Itens}" SelectionMode="None">
+            <ListView ItemsSource="{x:Bind ViewModel.Itens}" SelectionMode="None" ItemContainerStyle="{StaticResource EstiloCartaoLista}">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="vm:ItemExtensaoViewModel">
-                        <Grid ColumnDefinitions="*,Auto" Padding="0,8">
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="0,4">
                             <StackPanel>
                                 <TextBlock Text="{x:Bind Nome}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="{x:Bind Detalhe}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" />
+                                <TextBlock Text="{x:Bind Detalhe}" Style="{StaticResource EstiloTextoSecundario}" />
                                 <TextBlock Text="{x:Bind RiscoTexto}" Style="{StaticResource CaptionTextBlockStyle}" />
                             </StackPanel>
                             <Button Grid.Column="1" Content="Abrir no navegador" Click="Abrir_Click" />

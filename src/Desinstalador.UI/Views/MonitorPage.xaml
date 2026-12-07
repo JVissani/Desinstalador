@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Desinstalador.Apresentacao.ViewModels">
 
-    <Grid RowDefinitions="Auto,*" Padding="24,8,24,24" RowSpacing="12">
+    <Grid RowDefinitions="Auto,*" Padding="32,16,32,24" RowSpacing="12">
 
         <TextBlock Grid.Row="0" Text="Monitor de instalações" Style="{StaticResource TitleTextBlockStyle}" />
 

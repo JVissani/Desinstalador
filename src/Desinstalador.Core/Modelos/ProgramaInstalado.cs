@@ -43,6 +43,12 @@ public sealed record ProgramaInstalado
 
     public DateOnly? DataInstalacao { get; init; }
 
+    /// <summary>
+    /// Valor bruto de <c>DisplayIcon</c> (ex.: <c>"C:\x\app.exe",0</c>). Opcional; a tela o interpreta com
+    /// <see cref="Programas.ReferenciaIcone.Interpretar"/> e mostra um ícone genérico quando falta ou falha.
+    /// </summary>
+    public string? CaminhoIcone { get; init; }
+
     /// <summary>Marcado pelo próprio programa como componente de sistema (normalmente oculto das listas).</summary>
     public bool EhComponenteDeSistema { get; init; }
 }

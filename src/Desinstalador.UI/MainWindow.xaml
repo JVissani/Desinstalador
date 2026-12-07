@@ -5,28 +5,59 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     Title="Desinstalador">
 
-    <Grid RowDefinitions="Auto,*">
+    <!-- Fundo transparente de propósito: quem pinta é o Mica (ou o fallback definido no código). -->
+    <Grid x:Name="Raiz" RowDefinitions="Auto,*">
 
-        <!-- Barra de título própria (estende o conteúdo até o topo, visual moderno do Windows 11) -->
-        <Grid x:Name="BarraTitulo" Grid.Row="0" Height="40" Padding="16,0">
-            <TextBlock Text="Desinstalador" VerticalAlignment="Center" Style="{StaticResource CaptionTextBlockStyle}" />
+        <!-- Barra de título própria (conteúdo estendido até o topo, visual do Windows 11). Arrastável pela área livre. -->
+        <Grid x:Name="BarraTitulo" Grid.Row="0" Height="48" Padding="16,0,0,0" ColumnSpacing="12"
+              ColumnDefinitions="Auto,Auto,*">
+            <FontIcon Grid.Column="0" Glyph="&#xE7B8;" FontSize="16" VerticalAlignment="Center"
+                      Foreground="{ThemeResource AccentTextFillColorPrimaryBrush}" />
+            <TextBlock Grid.Column="1" Text="Desinstalador" VerticalAlignment="Center"
+                       Style="{StaticResource CaptionTextBlockStyle}" />
         </Grid>
 
-        <!-- Menu lateral: cada item leva a uma página dentro do Frame. -->
+        <!-- Menu lateral: cada item leva a uma página dentro do Frame. Painel largo o bastante para nenhum rótulo cortar. -->
         <NavigationView Grid.Row="1"
                         x:Name="Menu"
                         IsBackButtonVisible="Collapsed"
                         IsSettingsVisible="False"
+                        IsTitleBarAutoPaddingEnabled="False"
                         PaneDisplayMode="Left"
-                        OpenPaneLength="220"
+                        OpenPaneLength="260"
                         SelectionChanged="Menu_SelectionChanged">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Programas" Tag="programas" Icon="AllApps" />
-                <NavigationViewItem Content="Desfazer" Tag="desfazer" Icon="Undo" />
-                <NavigationViewItem Content="Inicialização" Tag="inicializacao" Icon="Play" />
-                <NavigationViewItem Content="Extensões de navegador" Tag="extensoes" Icon="Globe" />
-                <NavigationViewItem Content="Exclusão segura" Tag="triturar" Icon="Delete" />
-                <NavigationViewItem Content="Monitor de instalações" Tag="monitor" Icon="View" />
+                <NavigationViewItem Content="Programas" Tag="programas">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE71D;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Desfazer" Tag="desfazer">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7A7;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Inicialização" Tag="inicializacao">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE7E8;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Extensões de navegador" Tag="extensoes"
+                                    ToolTipService.ToolTip="Extensões de navegador">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xEA86;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Exclusão segura" Tag="triturar">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE74D;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Monitor de instalações" Tag="monitor">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE9D9;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
             </NavigationView.MenuItems>
 
             <Frame x:Name="Conteudo" />

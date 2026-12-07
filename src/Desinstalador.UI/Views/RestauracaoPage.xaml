@@ -5,7 +5,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:modelos="using:Desinstalador.Core.Modelos">
 
-    <Grid RowDefinitions="Auto,Auto,*" Padding="24,8,24,24" RowSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,*" Padding="32,16,32,24" RowSpacing="12">
 
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
             <TextBlock Text="Desfazer limpezas" Style="{StaticResource TitleTextBlockStyle}" />
@@ -25,13 +25,13 @@
         </StackPanel>
 
         <Grid Grid.Row="2">
-            <ListView ItemsSource="{x:Bind ViewModel.Pontos}" SelectionMode="None">
+            <ListView ItemsSource="{x:Bind ViewModel.Pontos}" SelectionMode="None" ItemContainerStyle="{StaticResource EstiloCartaoLista}">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="modelos:PontoRestauracao">
-                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="0,8">
+                        <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8" Padding="0,4">
                             <StackPanel>
                                 <TextBlock Text="{x:Bind Descricao}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="{x:Bind CriadoEm}" Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7" />
+                                <TextBlock Text="{x:Bind CriadoEm}" Style="{StaticResource EstiloTextoSecundario}" />
                             </StackPanel>
                             <Button Grid.Column="1" Content="Restaurar" Click="Restaurar_Click" />
                             <Button Grid.Column="2" Content="Excluir" Click="Excluir_Click" />

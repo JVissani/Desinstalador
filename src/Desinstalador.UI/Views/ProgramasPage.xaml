@@ -4,43 +4,100 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:modelos="using:Desinstalador.Core.Modelos"
+    xmlns:vm="using:Desinstalador.Apresentacao.ViewModels"
+    xmlns:controles="using:Desinstalador.UI.Controles"
     NavigationCacheMode="Enabled">
 
-    <Grid RowDefinitions="Auto,Auto,*" Padding="24,8,24,24">
+    <Grid RowDefinitions="Auto,Auto,*" Padding="32,16,32,24" RowSpacing="16">
 
-        <TextBlock Grid.Row="0" Text="Programas instalados" Style="{StaticResource TitleTextBlockStyle}" Margin="0,0,0,16" />
+        <!-- Cabeçalho: título + quantos programas e quanto ocupam (o resumo segue o filtro). -->
+        <StackPanel Grid.Row="0" Spacing="2">
+            <TextBlock Text="Programas instalados" Style="{StaticResource TitleTextBlockStyle}" />
+            <TextBlock Text="{x:Bind ViewModel.Resumo, Mode=OneWay}" Style="{StaticResource BodyTextBlockStyle}"
+                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+        </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="12" Margin="0,0,0,16">
+        <!-- Barra de ferramentas: busca à esquerda; ordenação no meio; ações à direita. -->
+        <Grid Grid.Row="1" ColumnSpacing="12">
+            <Grid.ColumnDefinitions>
+                <!-- A busca cresce até 420 px; o espaço que sobra fica entre ela e os botões. -->
+                <ColumnDefinition Width="3*" MinWidth="200" MaxWidth="420" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
             <AutoSuggestBox Grid.Column="0"
-                            PlaceholderText="Pesquisar programas…"
+                            VerticalAlignment="Center"
+                            PlaceholderText="Pesquisar por nome ou editora"
                             QueryIcon="Find"
                             Text="{x:Bind ViewModel.Filtro, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
             <!-- Ordenação: o ComboBox escolhe a coluna; o botão inverte o sentido (a lógica está no ViewModel). -->
-            <ComboBox Grid.Column="1" x:Name="SeletorOrdem" PlaceholderText="Ordenar por" SelectedIndex="0" SelectionChanged="Ordem_Changed">
-                <ComboBoxItem Content="Nome" Tag="Nome" />
-                <ComboBoxItem Content="Editora" Tag="Editora" />
-                <ComboBoxItem Content="Versão" Tag="Versao" />
-                <ComboBoxItem Content="Tamanho" Tag="Tamanho" />
-                <ComboBoxItem Content="Data de instalação" Tag="DataInstalacao" />
-            </ComboBox>
-            <ToggleButton Grid.Column="2" Content="Decrescente" IsChecked="{x:Bind ViewModel.Decrescente, Mode=TwoWay}" />
-            <Button Grid.Column="3" Content="Atualizar" Command="{x:Bind ViewModel.CarregarCommand}" />
-            <Button Grid.Column="4" x:Name="BotaoDetalhes" Content="Detalhes" IsEnabled="False" Click="Detalhes_Click" />
-            <Button Grid.Column="5" x:Name="BotaoDesinstalar" Content="Desinstalar" Style="{StaticResource AccentButtonStyle}"
-                    IsEnabled="False" Click="Desinstalar_Click" />
+            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                <ComboBox x:Name="SeletorOrdem" PlaceholderText="Ordenar por" SelectedIndex="0" MinWidth="170"
+                          SelectionChanged="Ordem_Changed">
+                    <ComboBoxItem Content="Nome" Tag="Nome" />
+                    <ComboBoxItem Content="Editora" Tag="Editora" />
+                    <ComboBoxItem Content="Versão" Tag="Versao" />
+                    <ComboBoxItem Content="Tamanho" Tag="Tamanho" />
+                    <ComboBoxItem Content="Data de instalação" Tag="DataInstalacao" />
+                </ComboBox>
+                <ToggleButton IsChecked="{x:Bind ViewModel.Decrescente, Mode=TwoWay}"
+                              ToolTipService.ToolTip="Ordem decrescente"
+                              AutomationProperties.Name="Ordem decrescente">
+                    <FontIcon Glyph="&#xE8CB;" FontSize="16" />
+                </ToggleButton>
+            </StackPanel>
+
+            <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Command="{x:Bind ViewModel.CarregarCommand}" ToolTipService.ToolTip="Ler a lista de novo">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE72C;" FontSize="16" />
+                        <TextBlock Text="Atualizar" />
+                    </StackPanel>
+                </Button>
+                <Button x:Name="BotaoDetalhes" IsEnabled="{x:Bind ViewModel.TemSelecao, Mode=OneWay}" Click="Detalhes_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE946;" FontSize="16" />
+                        <TextBlock Text="Detalhes" />
+                    </StackPanel>
+                </Button>
+                <!-- Destaque (accent), mas só ativo com um programa selecionado. -->
+                <Button x:Name="BotaoDesinstalar" Style="{StaticResource AccentButtonStyle}"
+                        IsEnabled="{x:Bind ViewModel.TemSelecao, Mode=OneWay}" Click="Desinstalar_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <FontIcon Glyph="&#xE74D;" FontSize="16" />
+                        <TextBlock Text="Desinstalar" />
+                    </StackPanel>
+                </Button>
+            </StackPanel>
         </Grid>
 
         <Grid Grid.Row="2">
             <ListView x:Name="Lista" ItemsSource="{x:Bind ViewModel.Programas, Mode=OneWay}" SelectionMode="Single"
+                      ItemContainerStyle="{StaticResource EstiloCartaoLista}"
                       SelectionChanged="Lista_SelectionChanged" DoubleTapped="Lista_DoubleTapped">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="modelos:ProgramaInstalado">
-                        <StackPanel Padding="0,8" Spacing="2">
-                            <TextBlock Text="{x:Bind Nome}" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                            <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Opacity="0.7">
-                                <Run Text="{x:Bind Editora}" /><Run Text="  ·  " /><Run Text="{x:Bind Versao}" />
-                            </TextBlock>
-                        </StackPanel>
+                        <!-- Cartão: ícone | nome + editora · versão | tamanho + data (alinhados à direita). -->
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="16" Padding="0,4">
+                            <controles:IconePrograma Grid.Column="0" Caminho="{x:Bind CaminhoIcone}" VerticalAlignment="Center" />
+
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                                <TextBlock Text="{x:Bind Nome}" Style="{StaticResource BodyStrongTextBlockStyle}"
+                                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                                <TextBlock Text="{x:Bind vm:FormatoLista.EditoraVersao(Editora, Versao)}"
+                                           Style="{StaticResource EstiloTextoSecundario}"
+                                           TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" />
+                            </StackPanel>
+
+                            <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="2" MinWidth="90">
+                                <TextBlock Text="{x:Bind vm:FormatoLista.Tamanho(TamanhoEstimadoKb)}" HorizontalAlignment="Right"
+                                           Style="{StaticResource BodyTextBlockStyle}" />
+                                <TextBlock Text="{x:Bind vm:FormatoLista.Data(DataInstalacao)}" HorizontalAlignment="Right"
+                                           Style="{StaticResource EstiloTextoSecundario}" />
+                            </StackPanel>
+                        </Grid>
                     </DataTemplate>
                 </ListView.ItemTemplate>
             </ListView>
