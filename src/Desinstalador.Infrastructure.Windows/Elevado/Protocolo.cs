@@ -39,6 +39,14 @@ public sealed record RespostaElevada
 
     public bool Sucesso { get; init; }
 
+    /// <summary>
+    /// false = mensagem intermediária de progresso (só <see cref="Progresso"/> vem preenchido); o pedido continua.
+    /// true = resposta final (padrão). O cliente lê mensagens até receber a final.
+    /// </summary>
+    public bool Final { get; init; } = true;
+
+    public ProgressoItem? Progresso { get; init; }
+
     public string? Erro { get; init; }
 
     public PontoRestauracao? Ponto { get; init; }

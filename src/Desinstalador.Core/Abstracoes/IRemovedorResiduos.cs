@@ -13,5 +13,5 @@ public interface IRemovedorResiduos
     /// <summary>Se este removedor sabe remover o tipo de item. Tipos não suportados nunca devem ser enviados ao backup.</summary>
     bool Suporta(TipoResiduo tipo);
 
-    Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default);
+    Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null);
 }

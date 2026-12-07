@@ -75,11 +75,21 @@ internal sealed class BackupFalso : IServicoBackup
 
     public IReadOnlyCollection<ItemResidual>? Salvos { get; private set; }
 
-    public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+    public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
-        if (FalharCriar is not null)
+        var i = 0;
+        foreach (var item in itens)
         {
-            throw FalharCriar;
+            i++;
+            progresso?.Report(new ProgressoItem(FaseLimpeza.Backup, i, itens.Count, item.Tipo, item.Caminho, EstadoItem.Iniciado));
+
+            if (FalharCriar is not null)
+            {
+                progresso?.Report(new ProgressoItem(FaseLimpeza.Backup, i, itens.Count, item.Tipo, item.Caminho, EstadoItem.Falhou, FalharCriar.Message));
+                throw FalharCriar;
+            }
+
+            progresso?.Report(new ProgressoItem(FaseLimpeza.Backup, i, itens.Count, item.Tipo, item.Caminho, EstadoItem.Concluido));
         }
 
         Salvos = itens;
@@ -102,11 +112,31 @@ internal sealed class RemovedorFalso : IRemovedorResiduos
 {
     public List<ItemResidual> Removidos { get; } = new();
 
+    /// <summary>Caminhos que "falham" ao remover (para simular arquivo em uso).</summary>
+    public HashSet<string> FalharEm { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public bool Suporta(TipoResiduo tipo) => true;
 
-    public Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+    public Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
-        Removidos.AddRange(itens);
-        return Task.FromResult(new ResultadoRemocao(itens.Count, Array.Empty<FalhaRemocao>()));
+        var falhas = new List<FalhaRemocao>();
+        var i = 0;
+        foreach (var item in itens)
+        {
+            i++;
+            progresso?.Report(new ProgressoItem(FaseLimpeza.Remocao, i, itens.Count, item.Tipo, item.Caminho, EstadoItem.Iniciado));
+
+            if (FalharEm.Contains(item.Caminho))
+            {
+                falhas.Add(new FalhaRemocao(item, "em uso"));
+                progresso?.Report(new ProgressoItem(FaseLimpeza.Remocao, i, itens.Count, item.Tipo, item.Caminho, EstadoItem.Falhou, "em uso"));
+                continue;
+            }
+
+            Removidos.Add(item);
+            progresso?.Report(new ProgressoItem(FaseLimpeza.Remocao, i, itens.Count, item.Tipo, item.Caminho, EstadoItem.Concluido));
+        }
+
+        return Task.FromResult(new ResultadoRemocao(itens.Count - falhas.Count, falhas));
     }
 }

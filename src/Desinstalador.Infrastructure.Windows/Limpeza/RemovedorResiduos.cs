@@ -46,26 +46,33 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
         => tipo is TipoResiduo.Arquivo or TipoResiduo.Pasta or TipoResiduo.Atalho or TipoResiduo.ChaveRegistro or TipoResiduo.ValorRegistro
            || (_sistema is not null && tipo is TipoResiduo.Servico or TipoResiduo.TarefaAgendada);
 
-    public Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+    public Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
         ArgumentNullException.ThrowIfNull(itens);
-        return Task.Run(() => Remover(itens, cancelamento), cancelamento);
+        return Task.Run(() => Remover(itens, cancelamento, progresso), cancelamento);
     }
 
-    private ResultadoRemocao Remover(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento)
+    private ResultadoRemocao Remover(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento, IProgress<ProgressoItem>? progresso)
     {
         var removidos = 0;
+        var indice = 0;
         var falhas = new List<FalhaRemocao>();
+
+        void Informar(ItemResidual item, EstadoItem estado, string? erro = null)
+            => progresso?.Report(new ProgressoItem(FaseLimpeza.Remocao, indice, itens.Count, item.Tipo, item.Caminho, estado, erro));
 
         foreach (var item in itens)
         {
             cancelamento.ThrowIfCancellationRequested();
+            indice++;
+            Informar(item, EstadoItem.Iniciado);
 
             var recusa = Validar(item);
             if (recusa is not null)
             {
                 _log.LogWarning("Remoção recusada para '{Caminho}' ({Tipo}): {Motivo}", item.Caminho, item.Tipo, recusa);
                 falhas.Add(new FalhaRemocao(item, recusa));
+                Informar(item, EstadoItem.Falhou, recusa);
                 continue;
             }
 
@@ -74,11 +81,14 @@ public sealed class RemovedorResiduos : IRemovedorResiduos
                 RemoverItem(item);
                 removidos++;
                 _log.LogInformation("Removido: {Caminho} ({Tipo})", item.Caminho, item.Tipo);
+                Informar(item, EstadoItem.Concluido);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _log.LogError(ex, "Falha ao remover '{Caminho}' ({Tipo}).", item.Caminho, item.Tipo);
-                falhas.Add(new FalhaRemocao(item, Explicar(ex)));
+                var erro = Explicar(ex);
+                falhas.Add(new FalhaRemocao(item, erro));
+                Informar(item, EstadoItem.Falhou, erro);
             }
         }
 

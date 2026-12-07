@@ -18,7 +18,7 @@ internal sealed class BackupLocalFalso : IServicoBackup
 
     public Exception? Falhar { get; set; }
 
-    public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+    public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
         if (Falhar is not null)
         {
@@ -26,6 +26,14 @@ internal sealed class BackupLocalFalso : IServicoBackup
         }
 
         Recebidos = itens;
+        var n = 0;
+        foreach (var item in itens)
+        {
+            n++;
+            progresso?.Report(new ProgressoItem(FaseLimpeza.Backup, n, itens.Count, item.Tipo, item.Caminho, EstadoItem.Iniciado));
+            progresso?.Report(new ProgressoItem(FaseLimpeza.Backup, n, itens.Count, item.Tipo, item.Caminho, EstadoItem.Concluido));
+        }
+
         var p = new PontoRestauracao(Guid.NewGuid(), DateTimeOffset.UtcNow, descricao, "/pasta/do/servico");
         Pontos.Add(p);
         return Task.FromResult(p);
@@ -47,9 +55,17 @@ internal sealed class RemovedorLocalFalso : IRemovedorResiduos
 
     public bool Suporta(TipoResiduo tipo) => tipo != TipoResiduo.Servico;
 
-    public Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+    public Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
         Recebidos = itens;
+        var n = 0;
+        foreach (var item in itens)
+        {
+            n++;
+            progresso?.Report(new ProgressoItem(FaseLimpeza.Remocao, n, itens.Count, item.Tipo, item.Caminho, EstadoItem.Iniciado));
+            progresso?.Report(new ProgressoItem(FaseLimpeza.Remocao, n, itens.Count, item.Tipo, item.Caminho, EstadoItem.Concluido));
+        }
+
         return Task.FromResult(new ResultadoRemocao(itens.Count, Array.Empty<FalhaRemocao>()));
     }
 }
@@ -279,6 +295,30 @@ public class PipeElevadoIntegracaoTests : IAsyncDisposable
 
         var restauracao = await backup.RestaurarAsync(pontos[0]);
         Assert.Equal(3, restauracao.Restaurados);
+    }
+
+    [Fact]
+    public async Task Progresso_item_a_item_chega_em_ordem_pelo_pipe_antes_do_resultado()
+    {
+        var cliente = new ClientePipeElevado(_opcoes);
+        var orquestrador = new ServicoLimpezaResiduos(new ServicoBackupRemoto(cliente), new RemovedorResiduosRemoto(cliente, new[] { TipoResiduo.Pasta }));
+        var eventos = new List<ProgressoItem>();
+        var progresso = new ProgressoDireto<ProgressoItem>(p => { lock (eventos) { eventos.Add(p); } });
+
+        var r = await orquestrador.LimparAsync("Foo", new[] { Item(@"C:\Users\x\A"), Item(@"C:\Users\x\B") }, default, progresso);
+
+        Assert.Equal(2, r.Remocao.Removidos);
+        // Backup (iniciado, concluído) de A e B; depois remoção (iniciado, concluído) de A e B — na ordem em que aconteceram.
+        Assert.Equal(
+            new[]
+            {
+                (FaseLimpeza.Backup, 1, EstadoItem.Iniciado), (FaseLimpeza.Backup, 1, EstadoItem.Concluido),
+                (FaseLimpeza.Backup, 2, EstadoItem.Iniciado), (FaseLimpeza.Backup, 2, EstadoItem.Concluido),
+                (FaseLimpeza.Remocao, 1, EstadoItem.Iniciado), (FaseLimpeza.Remocao, 1, EstadoItem.Concluido),
+                (FaseLimpeza.Remocao, 2, EstadoItem.Iniciado), (FaseLimpeza.Remocao, 2, EstadoItem.Concluido),
+            },
+            eventos.Select(e => (e.Fase, e.Indice, e.Estado)).ToArray());
+        Assert.Equal(@"C:\Users\x\B", eventos[^1].Caminho);
     }
 
     [Fact]

@@ -18,7 +18,8 @@ public class FluxoDesinstalacaoTests
         var vm = new FluxoDesinstalacaoViewModel(
             _executor, _varredor, _classificador,
             new ServicoLimpezaResiduos(_backup, _removedor), _backup,
-            NullLogger<FluxoDesinstalacaoViewModel>.Instance);
+            NullLogger<FluxoDesinstalacaoViewModel>.Instance,
+            despachar: acao => acao());   // o xUnit tem contexto próprio; sem isto o progresso chegaria depois das verificações
         vm.Iniciar(Dados.Programa());
         return vm;
     }
@@ -263,5 +264,99 @@ public class FluxoDesinstalacaoTests
         Assert.True(vm.MostrarResultado);
         Assert.False(vm.MostrarRevisao);
         Assert.False(vm.PodeRemover);
+    }
+
+    private async Task<FluxoDesinstalacaoViewModel> ChegarNaRevisaoComMarcados(params string[] caminhosExtras)
+    {
+        ComItens();
+        var vm = Criar();
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+        foreach (var extra in caminhosExtras)
+        {
+            vm.Grupos.SelectMany(g => g.Itens).Single(i => i.Caminho == extra).Selecionado = true;
+        }
+
+        return vm;
+    }
+
+    [Fact]
+    public async Task Progresso_tem_uma_linha_por_item_selecionado_e_termina_removido()
+    {
+        var vm = await ChegarNaRevisaoComMarcados(@"C:\Users\x\Documents\Foo");
+
+        await vm.RemoverSelecionadosCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, vm.Progresso.Count);
+        Assert.All(vm.Progresso, l =>
+        {
+            Assert.Equal("Removido", l.Situacao);
+            Assert.True(l.Removido);
+            Assert.False(l.Falhou);
+            Assert.False(l.EmAndamento);
+        });
+        Assert.Equal(100, vm.PercentualProgresso);
+        Assert.Equal("Removendo", vm.FaseTexto);
+        Assert.Equal("2 de 2", vm.ContagemProgresso);
+    }
+
+    [Fact]
+    public async Task Item_que_falha_ao_remover_aparece_com_o_motivo_e_os_outros_seguem()
+    {
+        _removedor.FalharEm.Add(@"C:\Users\x\Documents\Foo");
+        var vm = await ChegarNaRevisaoComMarcados(@"C:\Users\x\Documents\Foo");
+
+        await vm.RemoverSelecionadosCommand.ExecuteAsync(null);
+
+        var ruim = vm.Progresso.Single(l => l.Caminho == @"C:\Users\x\Documents\Foo");
+        Assert.True(ruim.Falhou);
+        Assert.Equal("em uso", ruim.Erro);
+        Assert.Equal("Não removido", ruim.Situacao);
+        Assert.True(vm.Progresso.Single(l => l.Caminho != ruim.Caminho).Removido);
+        Assert.Equal(EtapaFluxo.Concluido, vm.Etapa);
+    }
+
+    [Fact]
+    public async Task Falha_no_backup_marca_o_item_e_nenhum_fica_como_removido()
+    {
+        _backup.FalharCriar = new IOException("sem espaço");
+        var vm = await ChegarNaRevisaoComMarcados();
+
+        await vm.RemoverSelecionadosCommand.ExecuteAsync(null);
+
+        var linha = Assert.Single(vm.Progresso);
+        Assert.Equal("Falha no backup", linha.Situacao);
+        Assert.True(linha.Falhou);
+        Assert.DoesNotContain(vm.Progresso, l => l.Removido);
+        Assert.Equal(EtapaFluxo.Revisao, vm.Etapa);
+    }
+
+    [Fact]
+    public async Task Progresso_chega_pelo_despachante_para_a_thread_da_tela()
+    {
+        ComItens();
+        var chamadas = 0;
+        var vm = new FluxoDesinstalacaoViewModel(
+            _executor, _varredor, _classificador,
+            new ServicoLimpezaResiduos(_backup, _removedor), _backup,
+            NullLogger<FluxoDesinstalacaoViewModel>.Instance,
+            despachar: acao => { chamadas++; acao(); });
+        vm.Iniciar(Dados.Programa());
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+
+        await vm.RemoverSelecionadosCommand.ExecuteAsync(null);
+
+        // 1 item marcado: backup (iniciado + concluído) e remoção (iniciado + concluído) = 4 passos, todos pelo despachante.
+        Assert.Equal(4, chamadas);
+    }
+
+    [Fact]
+    public async Task Flag_de_progresso_so_vale_durante_a_limpeza()
+    {
+        var vm = await ChegarNaRevisaoComMarcados();
+        Assert.False(vm.MostrarProgressoLimpeza);
+
+        await vm.RemoverSelecionadosCommand.ExecuteAsync(null);
+
+        Assert.False(vm.MostrarProgressoLimpeza);
     }
 }

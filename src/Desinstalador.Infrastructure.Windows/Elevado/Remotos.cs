@@ -13,10 +13,10 @@ public sealed class ServicoBackupRemoto : IServicoBackup
 
     public ServicoBackupRemoto(ClientePipeElevado cliente) => _cliente = cliente;
 
-    public async Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+    public async Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
         var r = await _cliente.EnviarAsync(
-            new RequisicaoElevada { Operacao = OperacaoElevada.CriarBackup, Descricao = descricao, Itens = itens.ToList() }, cancelamento);
+            new RequisicaoElevada { Operacao = OperacaoElevada.CriarBackup, Descricao = descricao, Itens = itens.ToList() }, cancelamento, progresso);
 
         // Contrato do IServicoBackup: backup que não ficou completo = exceção (e o orquestrador não remove nada).
         if (!r.Sucesso || r.Ponto is null)
@@ -57,9 +57,9 @@ public sealed class RemovedorResiduosRemoto : IRemovedorResiduos
 
     public bool Suporta(TipoResiduo tipo) => _suportados.Contains(tipo);
 
-    public async Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+    public async Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
-        var r = await _cliente.EnviarAsync(new RequisicaoElevada { Operacao = OperacaoElevada.Remover, Itens = itens.ToList() }, cancelamento);
+        var r = await _cliente.EnviarAsync(new RequisicaoElevada { Operacao = OperacaoElevada.Remover, Itens = itens.ToList() }, cancelamento, progresso);
 
         if (r.Sucesso && r.Remocao is not null)
         {

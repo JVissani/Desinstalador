@@ -113,6 +113,8 @@ O executor nunca lança exceção por falha do desinstalador: devolve `Resultado
    Links simbólicos: remove-se só o link, nunca o destino. Arquivos somente leitura têm o atributo limpo antes de apagar. Item que já não existe conta como removido. Falha em um item é registrada com o caminho exato e os demais seguem.
 4. **Restauração:** confere o SHA-256 de cada cópia **antes** de devolvê-la (cópia adulterada/corrompida não volta ao sistema); uma entrada com problema não impede as outras; o resultado lista cada falha.
 
+**Progresso item a item:** `IServicoBackup.CriarAsync` e `IRemovedorResiduos.RemoverAsync` aceitam um `IProgress<ProgressoItem>`. Cada item reporta *iniciado → concluído/falhou* nas fases Backup e Remoção (com o motivo da falha); itens recusados antes de tudo (protegidos, sem suporte) chegam como falha com `Total = 0`. A tela mostra uma linha por item (anel enquanto processa, situação, motivo) e uma barra geral (1ª metade backup, 2ª remoção). Pelo serviço elevado, o progresso viaja no mesmo pipe como mensagens intermediárias (`Final = false`) antes da resposta final, escritas por **um único escritor** para manter a ordem. O ViewModel entrega o progresso à thread da tela (contexto capturado na criação) — `ProgressoDireto<T>` evita o atraso do `Progress<T>` padrão.
+
 **Limitações conhecidas (a tratar):**
 - Serviços e tarefas: ver a subseção abaixo (3.4). Sem o `IGerenciadorSistema` configurado, continuam aparecendo como "ainda não é suportada".
 - Cada `sc.exe`/`schtasks.exe` roda com pedido de administrador (`runas`); sem o serviço elevado (seção 3.5), o Windows pode mostrar **um aviso do UAC por comando**.
@@ -157,7 +159,7 @@ A interface roda como usuário comum; o `Desinstalador.Service` (SYSTEM) executa
 3. ✅ Varredor de restos (somente leitura): pastas, atalhos, registro (inclui inicialização automática), serviços e tarefas agendadas — ver seção 3.1.
 4. ✅ Executor do desinstalador oficial (`UninstallString`, `msiexec`, silencioso, forçado) — ver seção 3.2.
 5. ✅ Backup/restauração e removedor de restos (arquivos, pastas, atalhos, chaves e valores do registro) — ver seção 3.3. ✅ Serviços e tarefas agendadas (seção 3.4).
-6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ⬜ Faltam: progresso item a item, detalhes do programa, ordenação/colunas.
+6. ✅ Interface completa (XAML não compilado ainda): lista → assistente (modo, desinstalador oficial, varredura) → revisão por nível → remoção em lote com confirmação → desfazer. Lógica testada em `Apresentacao`. ✅ Progresso item a item na limpeza (seção 3.3). ⬜ Faltam: detalhes do programa, ordenação/colunas.
 7. ✅ Serviço elevado por named pipe (seção 3.5).
 8. ⬜ Monitor de instalações em tempo real (ETW, sem driver).
 9. ⬜ Gerenciador de inicialização, extensões de navegador, exclusão segura, instalador `Setup.exe`.

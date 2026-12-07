@@ -35,7 +35,7 @@ public sealed class ProcessadorElevado
         _log = log;
     }
 
-    public async Task<RespostaElevada> ProcessarAsync(RequisicaoElevada pedido, CancellationToken cancelamento)
+    public async Task<RespostaElevada> ProcessarAsync(RequisicaoElevada pedido, CancellationToken cancelamento, IProgress<ProgressoItem>? progresso = null)
     {
         if (pedido.Versao != Protocolo.VersaoAtual)
         {
@@ -47,10 +47,10 @@ public sealed class ProcessadorElevado
             return pedido.Operacao switch
             {
                 OperacaoElevada.Ping => Ping(),
-                OperacaoElevada.CriarBackup => await CriarBackupAsync(pedido, cancelamento),
+                OperacaoElevada.CriarBackup => await CriarBackupAsync(pedido, cancelamento, progresso),
                 OperacaoElevada.Restaurar => await RestaurarAsync(pedido, cancelamento),
                 OperacaoElevada.Listar => new RespostaElevada { Sucesso = true, Pontos = (await _backup.ListarAsync(cancelamento)).ToList() },
-                OperacaoElevada.Remover => await RemoverAsync(pedido, cancelamento),
+                OperacaoElevada.Remover => await RemoverAsync(pedido, cancelamento, progresso),
                 _ => RespostaElevada.Falha("Operação desconhecida."),
             };
         }
@@ -73,7 +73,7 @@ public sealed class ProcessadorElevado
             TiposSuportados = Enum.GetValues<TipoResiduo>().Where(_removedor.Suporta).ToList(),
         };
 
-    private async Task<RespostaElevada> CriarBackupAsync(RequisicaoElevada pedido, CancellationToken cancelamento)
+    private async Task<RespostaElevada> CriarBackupAsync(RequisicaoElevada pedido, CancellationToken cancelamento, IProgress<ProgressoItem>? progresso)
     {
         var itens = ValidarItens(pedido, out var erro);
         if (itens is null)
@@ -90,7 +90,7 @@ public sealed class ProcessadorElevado
         }
 
         var descricao = pedido.Descricao is { Length: > 200 } d ? d[..200] : pedido.Descricao ?? string.Empty;
-        var ponto = await _backup.CriarAsync(descricao, aceitos, cancelamento);
+        var ponto = await _backup.CriarAsync(descricao, aceitos, cancelamento, progresso);
         return new RespostaElevada { Sucesso = true, Ponto = ponto };
     }
 
@@ -112,7 +112,7 @@ public sealed class ProcessadorElevado
         return new RespostaElevada { Sucesso = true, Restauracao = await _backup.RestaurarAsync(ponto, cancelamento) };
     }
 
-    private async Task<RespostaElevada> RemoverAsync(RequisicaoElevada pedido, CancellationToken cancelamento)
+    private async Task<RespostaElevada> RemoverAsync(RequisicaoElevada pedido, CancellationToken cancelamento, IProgress<ProgressoItem>? progresso)
     {
         var itens = ValidarItens(pedido, out var erro);
         if (itens is null)
@@ -121,7 +121,7 @@ public sealed class ProcessadorElevado
         }
 
         // As validações de nível, caminho protegido, driver, svchost etc. acontecem DENTRO do removedor.
-        return new RespostaElevada { Sucesso = true, Remocao = await _removedor.RemoverAsync(itens, cancelamento) };
+        return new RespostaElevada { Sucesso = true, Remocao = await _removedor.RemoverAsync(itens, cancelamento, progresso) };
     }
 
     private List<ItemResidual>? ValidarItens(RequisicaoElevada pedido, out string? erro)

@@ -71,7 +71,7 @@ public class ServicoLimpezaResiduosTests
         public Task<IReadOnlyList<PontoRestauracao>> ListarAsync(CancellationToken cancelamento = default)
             => Task.FromResult<IReadOnlyList<PontoRestauracao>>(Array.Empty<PontoRestauracao>());
 
-        public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+        public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
         {
             Eventos.Add("backup");
             Recebidos = itens;
@@ -97,7 +97,7 @@ public class ServicoLimpezaResiduosTests
 
         public bool Suporta(TipoResiduo tipo) => tipo != TipoResiduo.Servico;
 
-        public Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+        public Task<ResultadoRemocao> RemoverAsync(IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
         {
             _eventos.Add("remocao");
             Recebidos = itens;

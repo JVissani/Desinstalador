@@ -5,6 +5,23 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:vm="using:Desinstalador.Apresentacao.ViewModels">
 
+    <Page.Resources>
+        <!-- Linha de progresso de um item: anel enquanto está sendo processado, caminho, motivo (se falhou) e situação. -->
+        <DataTemplate x:Key="ItemProgressoTemplate" x:DataType="vm:ItemProgressoViewModel">
+            <Grid ColumnDefinitions="24,*,Auto" ColumnSpacing="12" Padding="0,6">
+                <ProgressRing Grid.Column="0" Width="16" Height="16" IsActive="{x:Bind EmAndamento, Mode=OneWay}"
+                              Visibility="{x:Bind EmAndamento, Mode=OneWay}" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="{x:Bind Caminho}" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{x:Bind Erro, Mode=OneWay}" Visibility="{x:Bind Falhou, Mode=OneWay}"
+                               Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                               Style="{StaticResource CaptionTextBlockStyle}" TextWrapping="Wrap" />
+                </StackPanel>
+                <TextBlock Grid.Column="2" Text="{x:Bind Situacao, Mode=OneWay}" Opacity="0.8" />
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
     <Grid RowDefinitions="Auto,*,Auto" Padding="24,8,24,24" RowSpacing="12">
 
         <!-- Cabeçalho -->
@@ -31,12 +48,24 @@
                 </StackPanel>
             </StackPanel>
 
-            <!-- 2. Progresso (desinstalando / varrendo / limpando) -->
-            <StackPanel Visibility="{x:Bind ViewModel.EstaOcupado, Mode=OneWay}" Spacing="16"
+            <!-- 2. Progresso simples (desinstalando / varrendo) -->
+            <StackPanel Visibility="{x:Bind ViewModel.MostrarProgressoGenerico, Mode=OneWay}" Spacing="16"
                         HorizontalAlignment="Center" VerticalAlignment="Center">
-                <ProgressRing IsActive="{x:Bind ViewModel.EstaOcupado, Mode=OneWay}" Width="56" Height="56" />
+                <ProgressRing IsActive="{x:Bind ViewModel.MostrarProgressoGenerico, Mode=OneWay}" Width="56" Height="56" />
                 <Button Content="Cancelar" HorizontalAlignment="Center" Command="{x:Bind ViewModel.CancelarCommand}" />
             </StackPanel>
+
+            <!-- 2b. Limpeza: barra geral + uma linha por item, atualizada em tempo real (backup e remoção) -->
+            <Grid Visibility="{x:Bind ViewModel.MostrarProgressoLimpeza, Mode=OneWay}" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
+                <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+                    <TextBlock Text="{x:Bind ViewModel.FaseTexto, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.ContagemProgresso, Mode=OneWay}" Opacity="0.8" />
+                </Grid>
+                <ProgressBar Grid.Row="1" Minimum="0" Maximum="100" Value="{x:Bind ViewModel.PercentualProgresso, Mode=OneWay}" />
+                <ListView Grid.Row="2" ItemsSource="{x:Bind ViewModel.Progresso}" SelectionMode="None"
+                          ItemTemplate="{StaticResource ItemProgressoTemplate}" />
+                <Button Grid.Row="3" Content="Cancelar" Command="{x:Bind ViewModel.CancelarCommand}" />
+            </Grid>
 
             <!-- 3. Revisão: restos agrupados por nível -->
             <ScrollViewer Visibility="{x:Bind ViewModel.MostrarRevisao, Mode=OneWay}">
@@ -68,17 +97,19 @@
             </ScrollViewer>
 
             <!-- 4. Resultado da limpeza (e lista de falhas, se houver) -->
-            <ScrollViewer Visibility="{x:Bind ViewModel.MostrarResultado, Mode=OneWay}">
-                <StackPanel Spacing="8">
-                    <ItemsControl ItemsSource="{x:Bind ViewModel.Falhas}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="x:String">
-                                <TextBlock Text="{x:Bind}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </ScrollViewer>
+            <Grid Visibility="{x:Bind ViewModel.MostrarResultado, Mode=OneWay}" RowDefinitions="Auto,*" RowSpacing="8">
+                <!-- Mensagens da restauração (quando o usuário clica em Desfazer) -->
+                <ItemsControl Grid.Row="0" ItemsSource="{x:Bind ViewModel.Falhas}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{x:Bind}" TextWrapping="Wrap" Style="{StaticResource CaptionTextBlockStyle}" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <!-- O que aconteceu com cada item -->
+                <ListView Grid.Row="1" ItemsSource="{x:Bind ViewModel.Progresso}" SelectionMode="None"
+                          ItemTemplate="{StaticResource ItemProgressoTemplate}" />
+            </Grid>
 
             <!-- 5. Falha: o usuário decide se procura restos mesmo assim -->
             <StackPanel Visibility="{x:Bind ViewModel.MostrarFalha, Mode=OneWay}" Spacing="12" MaxWidth="560" HorizontalAlignment="Left">

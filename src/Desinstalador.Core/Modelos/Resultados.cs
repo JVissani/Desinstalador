@@ -26,3 +26,34 @@ public sealed record ResultadoRestauracao(int Restaurados, IReadOnlyList<string>
 {
     public bool Completa => Falhas.Count == 0;
 }
+
+/// <summary>Em qual etapa da limpeza o item está.</summary>
+public enum FaseLimpeza
+{
+    /// <summary>Salvando uma cópia (nada foi alterado no sistema ainda).</summary>
+    Backup = 0,
+
+    /// <summary>Removendo do sistema.</summary>
+    Remocao = 1,
+}
+
+public enum EstadoItem
+{
+    Iniciado = 0,
+    Concluido = 1,
+    Falhou = 2,
+}
+
+/// <summary>
+/// Um passo de progresso, por item, para a tela mostrar o que está acontecendo AGORA.
+/// <paramref name="Indice"/> e <paramref name="Total"/> contam só os itens aceitos para aquela fase (alimentam a barra);
+/// itens recusados antes (protegidos, sem suporte) chegam como <see cref="EstadoItem.Falhou"/> da fase Remocao com Indice 0.
+/// </summary>
+public sealed record ProgressoItem(
+    FaseLimpeza Fase,
+    int Indice,
+    int Total,
+    TipoResiduo Tipo,
+    string Caminho,
+    EstadoItem Estado,
+    string? Erro = null);

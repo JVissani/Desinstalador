@@ -1,4 +1,6 @@
 using System.IO.Pipes;
+using System.Threading.Channels;
+using Desinstalador.Core.Modelos;
 using Microsoft.Extensions.Logging;
 
 namespace Desinstalador.Infrastructure.Windows.Elevado;
@@ -121,7 +123,32 @@ public sealed class ServidorPipeElevado
                 return;
             }
 
-            var resposta = await _processador.ProcessarAsync(pedido, cancelamento);
+            // Progresso item a item: o processador reporta de qualquer thread; uma fila + UM escritor mantém a ordem
+            // e garante que duas mensagens nunca se misturem no pipe.
+            var fila = Channel.CreateUnbounded<RespostaElevada>(new UnboundedChannelOptions { SingleReader = true });
+            var escritor = Task.Run(async () =>
+            {
+                await foreach (var mensagem in fila.Reader.ReadAllAsync(cancelamento))
+                {
+                    await Protocolo.EscreverAsync(pipe, mensagem, cancelamento);
+                }
+            }, CancellationToken.None);
+
+            RespostaElevada resposta;
+            try
+            {
+                var progresso = new ProgressoDireto<ProgressoItem>(p => fila.Writer.TryWrite(new RespostaElevada { Sucesso = true, Final = false, Progresso = p }));
+
+                // O trabalho continua mesmo que o cliente desconecte no meio: parar uma remoção pela metade seria pior.
+                resposta = await _processador.ProcessarAsync(pedido, cancelamento, progresso);
+            }
+            finally
+            {
+                fila.Writer.TryComplete();
+            }
+
+            // A resposta final é escrita depois de a fila esvaziar; se o cliente caiu, o escritor lança IOException (tratada abaixo).
+            await escritor;
             await Protocolo.EscreverAsync(pipe, resposta, cancelamento);
         }
         catch (OperationCanceledException)

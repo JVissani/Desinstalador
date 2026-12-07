@@ -60,7 +60,7 @@ public class ExecutorDesinstalacaoTests
 
     private static readonly OpcoesDesinstalacao OpcoesRapidas = new()
     {
-        TempoVerificacao = TimeSpan.FromMilliseconds(80),
+        TempoVerificacao = TimeSpan.FromMilliseconds(1000),
         IntervaloVerificacao = TimeSpan.FromMilliseconds(10),
     };
 

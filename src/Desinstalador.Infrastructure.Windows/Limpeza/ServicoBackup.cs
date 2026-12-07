@@ -55,10 +55,10 @@ public sealed class ServicoBackup : IServicoBackup
         _log = log;
     }
 
-    public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default)
+    public Task<PontoRestauracao> CriarAsync(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
         ArgumentNullException.ThrowIfNull(itens);
-        return Task.Run(() => Criar(descricao, itens, cancelamento), cancelamento);
+        return Task.Run(() => Criar(descricao, itens, cancelamento, progresso), cancelamento);
     }
 
     public Task<ResultadoRestauracao> RestaurarAsync(PontoRestauracao ponto, CancellationToken cancelamento = default)
@@ -111,7 +111,7 @@ public sealed class ServicoBackup : IServicoBackup
     // CRIAR
     // =====================================================================================================
 
-    private PontoRestauracao Criar(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento)
+    private PontoRestauracao Criar(string descricao, IReadOnlyCollection<ItemResidual> itens, CancellationToken cancelamento, IProgress<ProgressoItem>? progresso)
     {
         var id = Guid.NewGuid();
         var pasta = Path.Combine(_opcoes.PastaRaiz, id.ToString("N"));
@@ -126,17 +126,21 @@ public sealed class ServicoBackup : IServicoBackup
             foreach (var item in itens)
             {
                 cancelamento.ThrowIfCancellationRequested();
+                progresso?.Report(new ProgressoItem(FaseLimpeza.Backup, indice + 1, itens.Count, item.Tipo, item.Caminho, EstadoItem.Iniciado));
 
                 try
                 {
                     manifesto.Entradas.Add(SalvarItem(item, indice, pasta, ref bytesTotal));
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException and not FalhaBackupException)
+                catch (Exception ex) when (ex is not OperationCanceledException)
                 {
-                    // Dizemos EXATAMENTE qual item impediu o backup.
-                    throw new FalhaBackupException($"Falha ao salvar '{item.Caminho}' ({item.Tipo}): {ex.Message}", ex);
+                    // Dizemos EXATAMENTE qual item impediu o backup (e a tela marca este item como falho).
+                    var erro = ex is FalhaBackupException ? ex.Message : $"Falha ao salvar '{item.Caminho}' ({item.Tipo}): {ex.Message}";
+                    progresso?.Report(new ProgressoItem(FaseLimpeza.Backup, indice + 1, itens.Count, item.Tipo, item.Caminho, EstadoItem.Falhou, erro));
+                    throw ex is FalhaBackupException ? ex : new FalhaBackupException(erro, ex);
                 }
 
+                progresso?.Report(new ProgressoItem(FaseLimpeza.Backup, indice + 1, itens.Count, item.Tipo, item.Caminho, EstadoItem.Concluido));
                 indice++;
             }
 

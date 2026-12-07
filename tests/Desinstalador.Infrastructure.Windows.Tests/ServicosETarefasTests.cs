@@ -369,4 +369,51 @@ public class ServicosETarefasTests : IDisposable
         Assert.True(_registro.Existe($@"{ChaveServicos}\FooSvc"));
         Assert.Single(_sistema.TarefasCriadas);
     }
+
+    [Fact]
+    public async Task Progresso_real_do_backup_e_da_remocao_inclui_item_recusado_e_falha()
+    {
+        var pasta = _tarefas.Criar("Dados", "Foo");
+        File.WriteAllText(Path.Combine(pasta, "a.txt"), "x");
+        AdicionarServico("Drv", tipo: 1, imagem: @"C:\Program Files\Foo\foo.sys");
+        var protegido = new ItemResidual(TipoResiduo.Pasta, @"C:\Windows\System32", NivelSeguranca.Protegido, 0, new[] { "t" }, false);
+        var servico = new ServicoLimpezaResiduos(Backup(), Removedor());
+        var eventos = new List<ProgressoItem>();
+
+        var r = await servico.LimparAsync(
+            "Foo",
+            new[] { Item(TipoResiduo.Pasta, pasta), Item(TipoResiduo.Servico, "Drv"), protegido },
+            default,
+            new ProgressoDireto<ProgressoItem>(eventos.Add));
+
+        // Protegido: recusado já na entrada (Total 0, só atualiza a linha).
+        var recusado = eventos.Single(e => e.Caminho == @"C:\Windows\System32");
+        Assert.Equal((FaseLimpeza.Remocao, EstadoItem.Falhou, 0), (recusado.Fase, recusado.Estado, recusado.Total));
+
+        // Backup dos dois itens aceitos.
+        Assert.Equal(2, eventos.Count(e => e.Fase == FaseLimpeza.Backup && e.Estado == EstadoItem.Concluido));
+
+        // Pasta removida; driver recusado pelo removedor com o motivo.
+        Assert.Contains(eventos, e => e.Fase == FaseLimpeza.Remocao && e.Caminho == pasta && e.Estado == EstadoItem.Concluido);
+        var driver = eventos.Single(e => e.Fase == FaseLimpeza.Remocao && e.Caminho == "Drv" && e.Estado == EstadoItem.Falhou);
+        Assert.Contains("driver", driver.Erro, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(1, r.Remocao.Removidos);
+    }
+
+    [Fact]
+    public async Task Falha_no_backup_reporta_o_item_que_falhou()
+    {
+        var pasta = _tarefas.Criar("Dados", "Grande");
+        File.WriteAllBytes(Path.Combine(pasta, "g.bin"), new byte[100]);
+        var backup = new ServicoBackup(new OpcoesBackup { PastaRaiz = _backups.Caminho, LimiteBytes = 10 }, _registro, NullLogger<ServicoBackup>.Instance, _sistema, Opcoes);
+        var eventos = new List<ProgressoItem>();
+
+        var r = await new ServicoLimpezaResiduos(backup, Removedor()).LimparAsync(
+            "t", new[] { Item(TipoResiduo.Pasta, pasta) }, default, new ProgressoDireto<ProgressoItem>(eventos.Add));
+
+        Assert.True(r.BackupFalhou);
+        var falha = eventos.Single(e => e.Estado == EstadoItem.Falhou);
+        Assert.Equal((FaseLimpeza.Backup, pasta), (falha.Fase, falha.Caminho));
+        Assert.DoesNotContain(eventos, e => e.Fase == FaseLimpeza.Remocao);
+    }
 }

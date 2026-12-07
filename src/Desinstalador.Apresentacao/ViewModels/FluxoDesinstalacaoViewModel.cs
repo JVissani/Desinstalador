@@ -35,6 +35,7 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
     private readonly IServicoBackup _backup;
     private readonly ILogger<FluxoDesinstalacaoViewModel> _log;
 
+    private readonly Action<Action> _despachar;
     private IReadOnlyCollection<ProgramaInstalado> _outros = Array.Empty<ProgramaInstalado>();
     private CancellationTokenSource? _cancelamento;
     private PontoRestauracao? _ponto;
@@ -45,8 +46,24 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
         IClassificadorResiduos classificador,
         ServicoLimpezaResiduos limpeza,
         IServicoBackup backup,
-        ILogger<FluxoDesinstalacaoViewModel> log)
+        ILogger<FluxoDesinstalacaoViewModel> log,
+        Action<Action>? despachar = null)
     {
+        // O progresso chega de threads de trabalho (ou do serviço elevado); a lista exibida só pode mudar na thread da tela.
+        // Capturamos o contexto de quem criou o ViewModel (a interface). Sem contexto (testes), executa direto.
+        var contexto = SynchronizationContext.Current;
+        _despachar = despachar ?? (acao =>
+        {
+            if (contexto is null)
+            {
+                acao();
+            }
+            else
+            {
+                contexto.Post(_ => acao(), null);
+            }
+        });
+
         _executor = executor;
         _varredor = varredor;
         _classificador = classificador;
@@ -59,13 +76,16 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
 
     public ObservableCollection<string> Falhas { get; } = new();
 
+    /// <summary>Uma linha por item sendo limpo, atualizada em tempo real durante o backup e a remoção.</summary>
+    public ObservableCollection<ItemProgressoViewModel> Progresso { get; } = new();
+
     [ObservableProperty]
     private ProgramaInstalado? _programa;
 
     [ObservableProperty]
     private ModoDesinstalacao _modo = ModoDesinstalacao.Padrao;
 
-    [NotifyPropertyChangedFor(nameof(EstaOcupado), nameof(PodeDesfazer), nameof(MostrarConfirmacao), nameof(MostrarRevisao), nameof(MostrarResultado), nameof(MostrarFalha), nameof(PodeRemover))]
+    [NotifyPropertyChangedFor(nameof(EstaOcupado), nameof(PodeDesfazer), nameof(MostrarConfirmacao), nameof(MostrarRevisao), nameof(MostrarResultado), nameof(MostrarFalha), nameof(PodeRemover), nameof(MostrarProgressoLimpeza), nameof(MostrarProgressoGenerico))]
     [NotifyCanExecuteChangedFor(nameof(DesinstalarCommand), nameof(SomenteVarrerCommand), nameof(RemoverSelecionadosCommand), nameof(DesfazerCommand))]
     [ObservableProperty]
     private EtapaFluxo _etapa = EtapaFluxo.Confirmacao;
@@ -84,6 +104,22 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(DesfazerCommand))]
     [ObservableProperty]
     private bool _desfeito;
+
+    /// <summary>"Salvando backup" ou "Removendo" (a etapa em andamento).</summary>
+    [ObservableProperty]
+    private string _faseTexto = string.Empty;
+
+    /// <summary>Barra geral de 0 a 100: a primeira metade é o backup, a segunda a remoção.</summary>
+    [ObservableProperty]
+    private double _percentualProgresso;
+
+    [ObservableProperty]
+    private string _contagemProgresso = string.Empty;
+
+    public bool MostrarProgressoLimpeza => Etapa == EtapaFluxo.Limpando;
+
+    /// <summary>Anel simples (desinstalando/varrendo): a limpeza tem a sua própria tela, com lista item a item.</summary>
+    public bool MostrarProgressoGenerico => EstaOcupado && !MostrarProgressoLimpeza;
 
     public bool EstaOcupado => Etapa is EtapaFluxo.Desinstalando or EtapaFluxo.Varrendo or EtapaFluxo.Limpando;
 
@@ -294,10 +330,12 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
         Etapa = EtapaFluxo.Limpando;
         Mensagem = "Criando backup e removendo…";
         Falhas.Clear();
+        PrepararProgresso(itens);
+        var progresso = new ProgressoDireto<ProgressoItem>(p => _despachar(() => AplicarProgresso(p)));
 
         try
         {
-            var resultado = await _limpeza.LimparAsync($"Limpeza de {Programa?.Nome}", itens, cts.Token);
+            var resultado = await _limpeza.LimparAsync($"Limpeza de {Programa?.Nome}", itens, cts.Token, progresso);
 
             if (resultado.BackupFalhou)
             {
@@ -308,11 +346,7 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
             }
 
             _ponto = resultado.PontoRestauracao;
-            foreach (var falha in resultado.Remocao.Falhas)
-            {
-                Falhas.Add($"{falha.Item.Caminho}: {falha.Erro}");
-            }
-
+            // As falhas por item já aparecem na lista de progresso (com o motivo); "Falhas" fica só para a restauração.
             Mensagem = $"{resultado.Remocao.Removidos} item(ns) removido(s)"
                        + (resultado.Remocao.TeveFalhas ? $", {resultado.Remocao.Falhas.Count} falha(s)." : ".");
             Etapa = EtapaFluxo.Concluido;
@@ -321,7 +355,9 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
         }
         catch (OperationCanceledException)
         {
-            Mensagem = "Cancelado. O backup pode ter sido criado; confira em 'Desfazer'.";
+            // A lista de progresso mostra exatamente o que já tinha sido removido antes do cancelamento.
+            var jaRemovidos = Progresso.Count(i => i.Removido);
+            Mensagem = $"Cancelado. {jaRemovidos} item(ns) já tinham sido removidos; o backup está em 'Desfazer'.";
             Etapa = EtapaFluxo.Revisao;
         }
         catch (Exception ex)
@@ -330,6 +366,42 @@ public sealed partial class FluxoDesinstalacaoViewModel : ObservableObject
             Mensagem = $"Erro inesperado: {ex.Message}";
             Etapa = EtapaFluxo.Revisao;
         }
+    }
+
+    private void PrepararProgresso(IReadOnlyCollection<ItemResidual> itens)
+    {
+        Progresso.Clear();
+        foreach (var item in itens)
+        {
+            Progresso.Add(new ItemProgressoViewModel(item));
+        }
+
+        FaseTexto = "Preparando…";
+        PercentualProgresso = 0;
+        ContagemProgresso = string.Empty;
+    }
+
+    private void AplicarProgresso(ProgressoItem p)
+    {
+        // Duplicatas (mesmo tipo e caminho) viram uma só linha; todas recebem o passo.
+        foreach (var linha in Progresso.Where(l => l.Corresponde(p)))
+        {
+            linha.Aplicar(p);
+        }
+
+        // Itens recusados antes de tudo chegam com Total 0: só atualizam a linha, não a barra.
+        if (p.Total <= 0)
+        {
+            return;
+        }
+
+        FaseTexto = p.Fase == FaseLimpeza.Backup ? "Salvando backup" : "Removendo";
+
+        // Passos "Iniciado" ainda não terminaram o item: a barra conta os já concluídos (Indice - 1).
+        var concluidos = p.Estado == EstadoItem.Iniciado ? p.Indice - 1 : p.Indice;
+        var fracao = Math.Clamp((double)concluidos / p.Total, 0, 1);
+        PercentualProgresso = (p.Fase == FaseLimpeza.Backup ? 0 : 50) + (fracao * 50);
+        ContagemProgresso = $"{Math.Min(p.Indice, p.Total)} de {p.Total}";
     }
 
     private bool PodeDesfazerAgora() => PodeDesfazer;

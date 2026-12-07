@@ -33,7 +33,8 @@ public sealed class ServicoLimpezaResiduos
     public async Task<ResultadoLimpeza> LimparAsync(
         string descricao,
         IReadOnlyCollection<ItemResidual> itens,
-        CancellationToken cancelamento = default)
+        CancellationToken cancelamento = default,
+        IProgress<ProgressoItem>? progresso = null)
     {
         ArgumentNullException.ThrowIfNull(itens);
 
@@ -46,11 +47,13 @@ public sealed class ServicoLimpezaResiduos
             if (!item.PodeSerRemovido)
             {
                 recusados.Add(new FalhaRemocao(item, "Item protegido do sistema: não pode ser removido."));
+                Recusar(progresso, item, recusados[^1].Erro);
             }
             else if (!_removedor.Suporta(item.Tipo))
             {
                 // Filtrado ANTES do backup: um tipo sem suporte não pode bloquear a limpeza dos demais itens.
                 recusados.Add(new FalhaRemocao(item, $"Remoção de '{item.Tipo}' ainda não é suportada."));
+                Recusar(progresso, item, recusados[^1].Erro);
             }
             else if (vistos.Add($"{item.Tipo}|{item.Caminho}"))
             {
@@ -66,7 +69,7 @@ public sealed class ServicoLimpezaResiduos
         PontoRestauracao ponto;
         try
         {
-            ponto = await _backup.CriarAsync(descricao, aceitos, cancelamento);
+            ponto = await _backup.CriarAsync(descricao, aceitos, cancelamento, progresso);
         }
         catch (OperationCanceledException)
         {
@@ -78,10 +81,14 @@ public sealed class ServicoLimpezaResiduos
             return new ResultadoLimpeza(null, new ResultadoRemocao(0, recusados), $"Não foi possível criar o backup; nada foi removido. {ex.Message}");
         }
 
-        var remocao = await _removedor.RemoverAsync(aceitos, cancelamento);
+        var remocao = await _removedor.RemoverAsync(aceitos, cancelamento, progresso);
 
         return new ResultadoLimpeza(
             ponto,
             new ResultadoRemocao(remocao.Removidos, remocao.Falhas.Concat(recusados).ToList()));
     }
+
+    /// <summary>Item recusado antes de tudo: a tela precisa saber (senão ele ficaria "pendente" para sempre).</summary>
+    private static void Recusar(IProgress<ProgressoItem>? progresso, ItemResidual item, string erro)
+        => progresso?.Report(new ProgressoItem(FaseLimpeza.Remocao, 0, 0, item.Tipo, item.Caminho, EstadoItem.Falhou, erro));
 }

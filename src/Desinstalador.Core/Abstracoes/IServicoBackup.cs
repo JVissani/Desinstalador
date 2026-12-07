@@ -12,7 +12,8 @@ public interface IServicoBackup
     Task<PontoRestauracao> CriarAsync(
         string descricao,
         IReadOnlyCollection<ItemResidual> itens,
-        CancellationToken cancelamento = default);
+        CancellationToken cancelamento = default,
+        IProgress<ProgressoItem>? progresso = null);
 
     /// <summary>Devolve ao sistema o que foi salvo no ponto de restauração.</summary>
     Task<ResultadoRestauracao> RestaurarAsync(PontoRestauracao ponto, CancellationToken cancelamento = default);

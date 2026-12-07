@@ -1,5 +1,6 @@
 using System.IO.Pipes;
 using System.Security.Principal;
+using Desinstalador.Core.Modelos;
 
 namespace Desinstalador.Infrastructure.Windows.Elevado;
 
@@ -13,10 +14,10 @@ public sealed class ClientePipeElevado
         _opcoes = opcoes;
     }
 
-    public async Task<RespostaElevada> EnviarAsync(RequisicaoElevada pedido, CancellationToken cancelamento = default)
-        => await EnviarAsync(pedido, _opcoes.TempoLimiteConexao, cancelamento);
+    public async Task<RespostaElevada> EnviarAsync(RequisicaoElevada pedido, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
+        => await EnviarAsync(pedido, _opcoes.TempoLimiteConexao, cancelamento, progresso);
 
-    public async Task<RespostaElevada> EnviarAsync(RequisicaoElevada pedido, TimeSpan tempoConexao, CancellationToken cancelamento = default)
+    public async Task<RespostaElevada> EnviarAsync(RequisicaoElevada pedido, TimeSpan tempoConexao, CancellationToken cancelamento = default, IProgress<ProgressoItem>? progresso = null)
     {
         try
         {
@@ -31,8 +32,26 @@ public sealed class ClientePipeElevado
             operacao.CancelAfter(_opcoes.TempoLimiteOperacao);
 
             await Protocolo.EscreverAsync(pipe, pedido, operacao.Token);
-            var resposta = await Protocolo.LerAsync<RespostaElevada>(pipe, _opcoes.TamanhoMaximoMensagem, operacao.Token);
-            return resposta ?? RespostaElevada.Falha("O serviço fechou a conexão sem responder.");
+
+            // Lê mensagens de progresso (Final = false) até chegar a resposta final.
+            while (true)
+            {
+                var resposta = await Protocolo.LerAsync<RespostaElevada>(pipe, _opcoes.TamanhoMaximoMensagem, operacao.Token);
+                if (resposta is null)
+                {
+                    return RespostaElevada.Falha("O serviço fechou a conexão sem responder.");
+                }
+
+                if (resposta.Final)
+                {
+                    return resposta;
+                }
+
+                if (resposta.Progresso is not null)
+                {
+                    progresso?.Report(resposta.Progresso);
+                }
+            }
         }
         catch (OperationCanceledException) when (!cancelamento.IsCancellationRequested)
         {
