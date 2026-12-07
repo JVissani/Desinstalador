@@ -90,7 +90,7 @@ public sealed partial class DetalhesProgramaViewModel : ObservableObject
 
         if (string.IsNullOrWhiteSpace(p.ComandoDesinstalacao) && string.IsNullOrWhiteSpace(p.ComandoDesinstalacaoSilenciosa))
         {
-            avisos.Add("Não há desinstalador registrado. Use \"Só procurar restos\" no assistente para limpar o que sobrou.");
+            avisos.Add("Não há desinstalador registrado. No assistente, clique em \"Desinstalar\": confirmada a falta do desinstalador, ele oferece remover a entrada órfã e os restos, com aviso.");
         }
 
         if (p.Origem == OrigemPrograma.LojaMicrosoft)

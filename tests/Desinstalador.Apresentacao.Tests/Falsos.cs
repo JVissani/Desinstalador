@@ -32,14 +32,38 @@ internal sealed class ExecutorFalso : IExecutorDesinstalacao
     }
 }
 
+/// <summary>Registro falso: por padrão o programa já saiu (o caso feliz). Os testes trocam a situação entre as chamadas.</summary>
+internal sealed class VerificadorFalso : IVerificadorInstalacao
+{
+    public SituacaoInstalacao Situacao { get; set; } = SituacaoInstalacao.NaoInstalado;
+
+    public Exception? Lancar { get; set; }
+
+    public int Chamadas { get; private set; }
+
+    public Task<SituacaoInstalacao> VerificarAsync(ProgramaInstalado programa, CancellationToken cancelamento = default)
+    {
+        Chamadas++;
+        if (Lancar is not null)
+        {
+            throw Lancar;
+        }
+
+        return Task.FromResult(Situacao);
+    }
+}
+
 internal sealed class VarredorFalso : IVarredorResiduos
 {
     public List<CandidatoResiduo> Candidatos { get; } = new();
 
     public Exception? Lancar { get; set; }
 
+    public int Chamadas { get; private set; }
+
     public async IAsyncEnumerable<CandidatoResiduo> VarrerAsync(ProgramaInstalado alvo, [System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken cancelamento = default)
     {
+        Chamadas++;
         await Task.Yield();
         if (Lancar is not null)
         {

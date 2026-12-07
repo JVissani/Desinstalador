@@ -97,6 +97,15 @@ Fluxo: **planejar → executar → interpretar o código de saída → verificar
 
 O executor nunca lança exceção por falha do desinstalador: devolve `ResultadoDesinstalacao` com a mensagem, sempre citando o programa e o Id nos logs. Só o cancelamento pelo chamador propaga `OperationCanceledException`.
 
+#### Trava: restos só depois da desinstalação oficial
+
+Limpar restos com o programa ainda instalado apaga a pasta de instalação (com o `uninstall.exe`) e a chave `Uninstall` antes de o desinstalador oficial rodar — e quebra a desinstalação. Por isso:
+
+1. O assistente tem **um botão só** ("Desinstalar"): roda o desinstalador oficial e, depois, o `IVerificadorInstalacao` (`VerificadorInstalacao`, no Core) **relê o registro** procurando o programa pelo Id (a chave `Uninstall`). O código de saída sozinho não basta.
+2. Chave sumiu → varredura e revisão. Chave ainda lá, desinstalador falhou, cancelado ou erro ao reler → tela de falha com **"O programa ainda está instalado. Rode a desinstalação oficial antes de limpar os restos."** e "Tentar de novo". A varredura nem roda, então nenhum item aponta para a pasta/chave de um programa instalado.
+3. Defesa em profundidade: `ServicoLimpezaResiduos.LimparRestosDoProgramaAsync` relê o registro **de novo** na hora de remover e recusa (sem backup, sem remoção, `ResultadoLimpeza.MotivoBloqueio`) se o programa constar como instalado. Sem verificador configurado, lança `InvalidOperationException`. (`LimparAsync`, sem programa, continua existindo para a tela de inicialização.)
+4. **Exceção consciente — entrada órfã:** chave presente, mas sem desinstalador utilizável (comando vazio ou `.exe` que não existe mais). Comandos recusados por segurança (`.bat`, caminho sem unidade) **não** contam como órfãos. Nesse caso a tela avisa e oferece "Remover entrada órfã e restos"; só esse clique explícito libera a limpeza (`permitirEntradaOrfa`). O modo "Forçado" saiu da tela: o caso que ele cobria é exatamente o da entrada órfã.
+
 ### 3.3 Backup e remoção de restos
 
 **Regra central: sem backup completo, nada é removido.** O `ServicoLimpezaResiduos` (Core) faz: filtrar → **backup** → **remoção**.

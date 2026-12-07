@@ -49,6 +49,9 @@ public static class ExtensoesServicos
         servicos.TryAddSingleton(new OpcoesDesinstalacao());
         servicos.AddSingleton<IExecutorProcessos, ExecutorProcessosWindows>();
         servicos.AddSingleton<IExecutorDesinstalacao, ExecutorDesinstalacao>();
+        // Trava "restos só depois da desinstalação oficial": relê o registro (a chave Uninstall) na hora de decidir.
+        servicos.AddSingleton<IVerificadorInstalacao>(p => new VerificadorInstalacao(
+            p.GetRequiredService<IProvedorProgramas>(), File.Exists, p.GetRequiredService<OpcoesDesinstalacao>()));
 
         // Limpeza: o orquestrador garante "backup completo antes de qualquer remoção".
         servicos.TryAddSingleton(_ => OpcoesBackup.PadraoDoAmbiente());
@@ -65,7 +68,8 @@ public static class ExtensoesServicos
         servicos.AddSingleton<IGerenciadorInicializacao, GerenciadorInicializacaoWindows>();
         servicos.AddSingleton<IServicoBackup, ServicoBackup>();
         servicos.AddSingleton<IRemovedorResiduos, RemovedorResiduos>();
-        servicos.AddSingleton<ServicoLimpezaResiduos>();
+        servicos.AddSingleton(p => new ServicoLimpezaResiduos(
+            p.GetRequiredService<IServicoBackup>(), p.GetRequiredService<IRemovedorResiduos>(), p.GetRequiredService<IVerificadorInstalacao>()));
 
         servicos.AddSingleton<IClassificadorResiduos>(p => new ClassificadorResiduos(p.GetRequiredService<OpcoesClassificacao>()));
 

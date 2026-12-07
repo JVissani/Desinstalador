@@ -7,9 +7,13 @@ namespace Desinstalador.Core.Limpeza;
 /// <param name="PontoRestauracao">Backup criado antes de remover; <c>null</c> se nada foi removido.</param>
 /// <param name="Remocao">O que foi removido e o que falhou (inclui itens recusados, com o motivo).</param>
 /// <param name="ErroBackup">Se preenchido, o backup falhou e NADA foi removido.</param>
-public sealed record ResultadoLimpeza(PontoRestauracao? PontoRestauracao, ResultadoRemocao Remocao, string? ErroBackup = null)
+/// <param name="MotivoBloqueio">Se preenchido, a limpeza foi RECUSADA antes de tudo (ex.: o programa ainda está instalado);
+/// nem backup nem remoção aconteceram.</param>
+public sealed record ResultadoLimpeza(PontoRestauracao? PontoRestauracao, ResultadoRemocao Remocao, string? ErroBackup = null, string? MotivoBloqueio = null)
 {
     public bool BackupFalhou => ErroBackup is not null;
+
+    public bool Bloqueada => MotivoBloqueio is not null;
 }
 
 /// <summary>
@@ -21,13 +25,56 @@ public sealed record ResultadoLimpeza(PontoRestauracao? PontoRestauracao, Result
 /// </remarks>
 public sealed class ServicoLimpezaResiduos
 {
+    /// <summary>Mensagem padrão quando a limpeza de restos é recusada porque o programa ainda está instalado.</summary>
+    public const string MensagemAindaInstalado =
+        "O programa ainda está instalado. Rode a desinstalação oficial antes de limpar os restos.";
+
     private readonly IServicoBackup _backup;
     private readonly IRemovedorResiduos _removedor;
+    private readonly IVerificadorInstalacao? _verificador;
 
-    public ServicoLimpezaResiduos(IServicoBackup backup, IRemovedorResiduos removedor)
+    public ServicoLimpezaResiduos(IServicoBackup backup, IRemovedorResiduos removedor, IVerificadorInstalacao? verificador = null)
     {
         _backup = backup;
         _removedor = removedor;
+        _verificador = verificador;
+    }
+
+    /// <summary>
+    /// Limpa os restos de um PROGRAMA, com a trava "só depois da desinstalação oficial": relê o registro e recusa
+    /// (sem backup e sem remover nada) se a chave de desinstalação ainda existir.
+    /// </summary>
+    /// <param name="permitirEntradaOrfa">
+    /// Exceção consciente: programa sem desinstalador oficial utilizável (comando vazio ou arquivo ausente). Só deve ser
+    /// <c>true</c> depois de a tela ter avisado o usuário explicitamente.
+    /// </param>
+    /// <exception cref="InvalidOperationException">Sem verificador configurado: a trava não pode ser garantida.</exception>
+    public async Task<ResultadoLimpeza> LimparRestosDoProgramaAsync(
+        ProgramaInstalado programa,
+        string descricao,
+        IReadOnlyCollection<ItemResidual> itens,
+        bool permitirEntradaOrfa,
+        CancellationToken cancelamento = default,
+        IProgress<ProgressoItem>? progresso = null)
+    {
+        ArgumentNullException.ThrowIfNull(programa);
+        ArgumentNullException.ThrowIfNull(itens);
+
+        if (_verificador is null)
+        {
+            throw new InvalidOperationException("Limpeza de restos de programa sem verificador de instalação configurado.");
+        }
+
+        var situacao = await _verificador.VerificarAsync(programa, cancelamento);
+        var liberada = situacao == SituacaoInstalacao.NaoInstalado
+                       || (situacao == SituacaoInstalacao.InstaladoSemDesinstalador && permitirEntradaOrfa);
+
+        if (!liberada)
+        {
+            return new ResultadoLimpeza(null, new ResultadoRemocao(0, Array.Empty<FalhaRemocao>()), MotivoBloqueio: MensagemAindaInstalado);
+        }
+
+        return await LimparAsync(descricao, itens, cancelamento, progresso);
     }
 
     public async Task<ResultadoLimpeza> LimparAsync(

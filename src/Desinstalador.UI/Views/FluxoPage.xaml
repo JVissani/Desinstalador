@@ -33,19 +33,17 @@
         <!-- Painéis: só um fica visível por vez, conforme a etapa (cada Mostrar* vem do ViewModel). -->
         <Grid Grid.Row="1">
 
-            <!-- 1. Confirmação: modo de desinstalação -->
+            <!-- 1. Confirmação: um botão só. A limpeza de restos fica travada até o desinstalador oficial remover o programa. -->
             <StackPanel Visibility="{x:Bind ViewModel.MostrarConfirmacao, Mode=OneWay}" Spacing="16" MaxWidth="560" HorizontalAlignment="Left">
                 <TextBlock TextWrapping="Wrap"
-                           Text="O desinstalador oficial do programa será executado primeiro; depois procuramos os restos que ele deixou. Nada é apagado sem sua revisão e sem backup." />
+                           Text="Primeiro rodamos o desinstalador oficial do programa. Depois que ele terminar, conferimos no registro do Windows se o programa saiu e só então procuramos os restos para você revisar. Nada é apagado sem sua revisão e sem backup." />
+                <InfoBar IsOpen="True" IsClosable="False" Severity="Informational" Title="Limpeza de restos bloqueada"
+                         Message="Ela só é liberada depois que a desinstalação oficial remover o programa do Windows." />
                 <RadioButtons x:Name="Modos" Header="Modo" SelectedIndex="0" SelectionChanged="Modos_SelectionChanged">
                     <RadioButton Content="Padrão (com as telas do próprio programa)" Tag="Padrao" />
                     <RadioButton Content="Silencioso (sem perguntas)" Tag="Silencioso" />
-                    <RadioButton Content="Forçado (o programa está quebrado; só limpar restos)" Tag="Forcado" />
                 </RadioButtons>
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Desinstalar" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.DesinstalarCommand}" />
-                    <Button Content="Só procurar restos" Command="{x:Bind ViewModel.SomenteVarrerCommand}" />
-                </StackPanel>
+                <Button Content="Desinstalar" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.DesinstalarCommand}" />
             </StackPanel>
 
             <!-- 2. Progresso simples (desinstalando / varrendo) -->
@@ -68,7 +66,11 @@
             </Grid>
 
             <!-- 3. Revisão: restos agrupados por nível -->
-            <ScrollViewer Visibility="{x:Bind ViewModel.MostrarRevisao, Mode=OneWay}">
+            <Grid Visibility="{x:Bind ViewModel.MostrarRevisao, Mode=OneWay}" RowDefinitions="Auto,*" RowSpacing="8">
+            <InfoBar Grid.Row="0" IsOpen="{x:Bind ViewModel.MostrarAvisoOrfa, Mode=OneWay}" IsClosable="False" Severity="Warning"
+                     Visibility="{x:Bind ViewModel.MostrarAvisoOrfa, Mode=OneWay}" Title="Entrada órfã"
+                     Message="Este programa não tem desinstalador oficial. A chave de desinstalação dele aparece na lista e pode ser removida (com backup)." />
+            <ScrollViewer Grid.Row="1">
                 <ItemsControl ItemsSource="{x:Bind ViewModel.Grupos, Mode=OneWay}">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:GrupoNivelViewModel">
@@ -95,6 +97,7 @@
                     </ItemsControl.ItemTemplate>
                 </ItemsControl>
             </ScrollViewer>
+            </Grid>
 
             <!-- 4. Resultado da limpeza (e lista de falhas, se houver) -->
             <Grid Visibility="{x:Bind ViewModel.MostrarResultado, Mode=OneWay}" RowDefinitions="Auto,Auto,*" RowSpacing="8">
@@ -114,12 +117,18 @@
                           ItemTemplate="{StaticResource ItemProgressoTemplate}" />
             </Grid>
 
-            <!-- 5. Falha: o usuário decide se procura restos mesmo assim -->
+            <!-- 5. Falha: limpeza bloqueada (programa ainda instalado) ou exceção da entrada órfã. -->
             <StackPanel Visibility="{x:Bind ViewModel.MostrarFalha, Mode=OneWay}" Spacing="12" MaxWidth="560" HorizontalAlignment="Left">
-                <TextBlock TextWrapping="Wrap" Text="Algo deu errado. Você pode procurar os restos mesmo assim ou tentar de novo." />
+                <InfoBar IsOpen="{x:Bind ViewModel.MostrarBloqueio, Mode=OneWay}" Visibility="{x:Bind ViewModel.MostrarBloqueio, Mode=OneWay}"
+                         IsClosable="False" Severity="Warning" Title="Limpeza de restos bloqueada"
+                         Message="{x:Bind ViewModel.Mensagem, Mode=OneWay}" />
+                <InfoBar IsOpen="{x:Bind ViewModel.MostrarAvisoOrfa, Mode=OneWay}" Visibility="{x:Bind ViewModel.MostrarAvisoOrfa, Mode=OneWay}"
+                         IsClosable="False" Severity="Warning" Title="Entrada órfã (sem desinstalador oficial)"
+                         Message="{x:Bind ViewModel.Mensagem, Mode=OneWay}" />
                 <StackPanel Orientation="Horizontal" Spacing="8">
-                    <Button Content="Procurar restos mesmo assim" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.SomenteVarrerCommand}" />
-                    <Button Content="Tentar de novo" Command="{x:Bind ViewModel.DesinstalarCommand}" />
+                    <Button Content="Tentar de novo" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.DesinstalarCommand}" />
+                    <Button Content="{x:Bind ViewModel.TextoBotaoRestos, Mode=OneWay}" Command="{x:Bind ViewModel.ProcurarRestosCommand}"
+                            Visibility="{x:Bind ViewModel.PodeProcurarRestos, Mode=OneWay}" />
                 </StackPanel>
             </StackPanel>
         </Grid>

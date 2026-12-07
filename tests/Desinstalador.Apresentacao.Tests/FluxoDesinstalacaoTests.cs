@@ -1,4 +1,5 @@
 using Desinstalador.Apresentacao.ViewModels;
+using Desinstalador.Core.Abstracoes;
 using Desinstalador.Core.Limpeza;
 using Desinstalador.Core.Modelos;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -12,12 +13,13 @@ public class FluxoDesinstalacaoTests
     private readonly ClassificadorFalso _classificador = new();
     private readonly BackupFalso _backup = new();
     private readonly RemovedorFalso _removedor = new();
+    private readonly VerificadorFalso _verificador = new();
 
     private FluxoDesinstalacaoViewModel Criar()
     {
         var vm = new FluxoDesinstalacaoViewModel(
             _executor, _varredor, _classificador,
-            new ServicoLimpezaResiduos(_backup, _removedor), _backup,
+            new ServicoLimpezaResiduos(_backup, _removedor, _verificador), _backup, _verificador,
             NullLogger<FluxoDesinstalacaoViewModel>.Instance,
             despachar: acao => acao());   // o xUnit tem contexto próprio; sem isto o progresso chegaria depois das verificações
         vm.Iniciar(Dados.Programa());
@@ -191,47 +193,211 @@ public class FluxoDesinstalacaoTests
         Assert.True(vm.PodeDesfazer);   // pode tentar de novo
     }
 
+    // ---------- Trava: restos só depois da desinstalação oficial ----------
+
     [Fact]
-    public async Task Desinstalador_oficial_com_falha_para_em_Falha_e_permite_varrer_mesmo_assim()
+    public void Antes_do_desinstalador_a_limpeza_e_a_varredura_ficam_bloqueadas()
+    {
+        _verificador.Situacao = SituacaoInstalacao.Instalado;
+        var vm = Criar();
+
+        Assert.True(vm.ProgramaAindaInstalado);
+        Assert.False(vm.LimpezaLiberada);
+        Assert.False(vm.PodeProcurarRestos);
+        Assert.False(vm.ProcurarRestosCommand.CanExecute(null));
+        Assert.False(vm.RemoverSelecionadosCommand.CanExecute(null));
+        Assert.False(vm.PodeRemover);
+        Assert.True(vm.DesinstalarCommand.CanExecute(null));   // o único caminho é rodar o oficial
+        Assert.Equal(0, _varredor.Chamadas);
+        Assert.Equal(0, _verificador.Chamadas);
+    }
+
+    [Fact]
+    public async Task Desinstalador_ok_e_chave_sumiu_libera_varredura_e_limpeza()
     {
         ComItens();
-        _executor.Resultado = new ResultadoDesinstalacao(false, 1603, "Erro fatal");
+        _verificador.Situacao = SituacaoInstalacao.NaoInstalado;
+        var vm = Criar();
+
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+
+        Assert.Equal(1, _executor.Chamadas);
+        Assert.Equal(1, _verificador.Chamadas);   // relê o registro DEPOIS do oficial
+        Assert.Equal(1, _varredor.Chamadas);
+        Assert.Equal(EtapaFluxo.Revisao, vm.Etapa);
+        Assert.False(vm.ProgramaAindaInstalado);
+        Assert.True(vm.LimpezaLiberada);
+        Assert.True(vm.RemoverSelecionadosCommand.CanExecute(null));
+
+        await vm.RemoverSelecionadosCommand.ExecuteAsync(null);
+
+        Assert.Equal(EtapaFluxo.Concluido, vm.Etapa);
+        Assert.NotEmpty(_removedor.Removidos);
+    }
+
+    [Fact]
+    public async Task Desinstalador_ok_mas_chave_ainda_existe_bloqueia_com_mensagem()
+    {
+        ComItens();
+        _executor.Resultado = new ResultadoDesinstalacao(true, 0);   // o código de saída diz "ok"...
+        _verificador.Situacao = SituacaoInstalacao.Instalado;        // ...mas o registro diz que continua lá
         var vm = Criar();
 
         await vm.DesinstalarCommand.ExecuteAsync(null);
 
         Assert.Equal(EtapaFluxo.Falha, vm.Etapa);
-        Assert.Equal("Erro fatal", vm.Mensagem);
+        Assert.StartsWith(ServicoLimpezaResiduos.MensagemAindaInstalado, vm.Mensagem);
+        Assert.True(vm.ProgramaAindaInstalado);
+        Assert.True(vm.MostrarBloqueio);
+        Assert.Equal(0, _varredor.Chamadas);
         Assert.Empty(vm.Grupos);
+        Assert.False(vm.ProcurarRestosCommand.CanExecute(null));
+        Assert.False(vm.RemoverSelecionadosCommand.CanExecute(null));
+        Assert.True(vm.DesinstalarCommand.CanExecute(null));   // tentar de novo
+    }
 
-        await vm.SomenteVarrerCommand.ExecuteAsync(null);
+    [Fact]
+    public async Task Desinstalador_com_falha_bloqueia_e_permite_tentar_de_novo()
+    {
+        ComItens();
+        _executor.Resultado = new ResultadoDesinstalacao(false, 1603, "Erro fatal");
+        _verificador.Situacao = SituacaoInstalacao.Instalado;
+        var vm = Criar();
 
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+
+        Assert.Equal(EtapaFluxo.Falha, vm.Etapa);
+        Assert.Contains(ServicoLimpezaResiduos.MensagemAindaInstalado, vm.Mensagem);
+        Assert.Contains("Erro fatal", vm.Mensagem);
+        Assert.Equal(0, _varredor.Chamadas);
+        Assert.False(vm.ProcurarRestosCommand.CanExecute(null));
+        Assert.True(vm.DesinstalarCommand.CanExecute(null));
+
+        // Segunda tentativa: agora o desinstalador funciona e a chave some.
+        _executor.Resultado = new ResultadoDesinstalacao(true, 0);
+        _verificador.Situacao = SituacaoInstalacao.NaoInstalado;
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+
+        Assert.Equal(2, _executor.Chamadas);
         Assert.Equal(EtapaFluxo.Revisao, vm.Etapa);
         Assert.NotEmpty(vm.Grupos);
+    }
+
+    [Fact]
+    public async Task Desinstalador_cancelado_bloqueia_sem_varrer_e_permite_tentar_de_novo()
+    {
+        _executor.Lancar = new OperationCanceledException();
+        _verificador.Situacao = SituacaoInstalacao.NaoInstalado;   // nem chega a ser consultado
+        var vm = Criar();
+
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+
+        Assert.Equal(EtapaFluxo.Falha, vm.Etapa);
+        Assert.Contains(ServicoLimpezaResiduos.MensagemAindaInstalado, vm.Mensagem);
+        Assert.True(vm.ProgramaAindaInstalado);
+        Assert.Equal(0, _varredor.Chamadas);
+        Assert.False(vm.RemoverSelecionadosCommand.CanExecute(null));
+        Assert.True(vm.DesinstalarCommand.CanExecute(null));
+    }
+
+    [Fact]
+    public async Task Falha_ao_reler_o_registro_mantem_a_limpeza_bloqueada()
+    {
+        _verificador.Lancar = new IOException("registro indisponível");
+        var vm = Criar();
+
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+
+        Assert.Equal(EtapaFluxo.Falha, vm.Etapa);
+        Assert.Contains("registro indisponível", vm.Mensagem);
+        Assert.True(vm.ProgramaAindaInstalado);
+        Assert.Equal(0, _varredor.Chamadas);
+    }
+
+    [Fact]
+    public async Task Servico_de_limpeza_recusa_se_o_programa_voltar_a_constar_como_instalado()
+    {
+        ComItens();
+        var vm = Criar();
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+        Assert.True(vm.RemoverSelecionadosCommand.CanExecute(null));
+
+        _verificador.Situacao = SituacaoInstalacao.Instalado;   // ex.: reinstalado enquanto a revisão estava aberta
+        await vm.RemoverSelecionadosCommand.ExecuteAsync(null);
+
+        Assert.Equal(EtapaFluxo.Falha, vm.Etapa);
+        Assert.Equal(ServicoLimpezaResiduos.MensagemAindaInstalado, vm.Mensagem);
+        Assert.Empty(_removedor.Removidos);
+        Assert.Null(_backup.Salvos);
+        Assert.False(vm.PodeDesfazer);
+    }
+
+    [Fact]
+    public async Task Entrada_orfa_so_libera_a_limpeza_depois_do_pedido_explicito()
+    {
+        ComItens();
+        _executor.Resultado = new ResultadoDesinstalacao(false, -1, "O programa não informa um desinstalador.");
+        _verificador.Situacao = SituacaoInstalacao.InstaladoSemDesinstalador;
+        var vm = Criar();
+
+        await vm.DesinstalarCommand.ExecuteAsync(null);
+
+        Assert.Equal(EtapaFluxo.Falha, vm.Etapa);
+        Assert.Equal(FluxoDesinstalacaoViewModel.MensagemEntradaOrfa, vm.Mensagem);
+        Assert.True(vm.EhEntradaOrfa);
+        Assert.True(vm.MostrarAvisoOrfa);
+        Assert.False(vm.MostrarBloqueio);
+        Assert.False(vm.LimpezaLiberada);
+        Assert.Equal(0, _varredor.Chamadas);
+        Assert.Equal("Remover entrada órfã e restos", vm.TextoBotaoRestos);
+        Assert.True(vm.ProcurarRestosCommand.CanExecute(null));
+
+        await vm.ProcurarRestosCommand.ExecuteAsync(null);
+
+        Assert.Equal(EtapaFluxo.Revisao, vm.Etapa);
+        Assert.True(vm.LimpezaLiberada);
+        Assert.True(vm.MostrarAvisoOrfa);
+        Assert.True(vm.RemoverSelecionadosCommand.CanExecute(null));
+
+        await vm.RemoverSelecionadosCommand.ExecuteAsync(null);
+
+        Assert.Equal(EtapaFluxo.Concluido, vm.Etapa);
+        Assert.NotEmpty(_removedor.Removidos);
     }
 
     [Fact]
     public async Task Excecao_no_executor_vira_Falha_sem_derrubar_o_aplicativo()
     {
         _executor.Lancar = new InvalidOperationException("boom");
+        _verificador.Situacao = SituacaoInstalacao.Instalado;
         var vm = Criar();
 
         await vm.DesinstalarCommand.ExecuteAsync(null);
 
         Assert.Equal(EtapaFluxo.Falha, vm.Etapa);
         Assert.Contains("boom", vm.Mensagem);
+        Assert.True(vm.ProgramaAindaInstalado);
     }
 
     [Fact]
-    public async Task Excecao_na_varredura_vira_Falha()
+    public async Task Excecao_na_varredura_vira_Falha_e_permite_procurar_de_novo()
     {
         _varredor.Lancar = new IOException("acesso negado");
         var vm = Criar();
 
-        await vm.SomenteVarrerCommand.ExecuteAsync(null);
+        await vm.DesinstalarCommand.ExecuteAsync(null);
 
         Assert.Equal(EtapaFluxo.Falha, vm.Etapa);
         Assert.Contains("acesso negado", vm.Mensagem);
+        Assert.False(vm.ProgramaAindaInstalado);   // o programa já saiu: só a varredura falhou
+        Assert.False(vm.DesinstalarCommand.CanExecute(null));
+        Assert.Equal("Procurar restos de novo", vm.TextoBotaoRestos);
+
+        _varredor.Lancar = null;
+        await vm.ProcurarRestosCommand.ExecuteAsync(null);
+
+        Assert.Equal(EtapaFluxo.Revisao, vm.Etapa);
+        Assert.Equal(2, _verificador.Chamadas);   // confere o registro de novo antes de varrer
     }
 
     [Fact]
@@ -239,7 +405,7 @@ public class FluxoDesinstalacaoTests
     {
         var vm = Criar();
 
-        await vm.SomenteVarrerCommand.ExecuteAsync(null);
+        await vm.DesinstalarCommand.ExecuteAsync(null);
 
         Assert.Equal(EtapaFluxo.Revisao, vm.Etapa);
         Assert.Empty(vm.Grupos);
@@ -366,7 +532,7 @@ public class FluxoDesinstalacaoTests
         var chamadas = 0;
         var vm = new FluxoDesinstalacaoViewModel(
             _executor, _varredor, _classificador,
-            new ServicoLimpezaResiduos(_backup, _removedor), _backup,
+            new ServicoLimpezaResiduos(_backup, _removedor, _verificador), _backup, _verificador,
             NullLogger<FluxoDesinstalacaoViewModel>.Instance,
             despachar: acao => { chamadas++; acao(); });
         vm.Iniciar(Dados.Programa());
